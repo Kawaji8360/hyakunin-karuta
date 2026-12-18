@@ -1,0 +1,2883 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>百人一首 二十日修行</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f7f0e1">
+<!-- ホーム画面に追加したとき用 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="二十日修行">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* =========================================================
+   百人一首 かるた道場  — スタイル
+   ========================================================= */
+:root {
+  --washi: #f7f0e1;
+  --washi-2: #efe3c8;
+  --paper: #fffaf0;
+  --ink: #2a2320;
+  --ink-soft: #6a5c52;
+  --shu: #c43e2a;        /* 朱 */
+  --shu-soft: #f4d6cc;
+  --kin: #b58a3a;        /* 金 */
+  --kin-soft: #e9d8ae;
+  --ai: #2c4a6e;         /* 藍 */
+  --matsu: #3f7a4a;      /* 松葉色：覚えている */
+  --matsu-soft: #d5e8d2;
+  --beni: #c8452f;       /* 覚えていない */
+  --beni-soft: #f6d9d1;
+  --nezumi: #cfc6b6;     /* 未プレイ */
+  --tori-back: #24412f;
+
+  --mincho: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", "BIZ UDPMincho", serif;
+  --maru: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "YuGothic", "Noto Sans JP", "Noto Sans CJK JP", "Meiryo", sans-serif;
+
+  /* 札の大きさの基準（画面の高さに合わせて変わる） */
+  --fs: clamp(17px, min(4.1vh, 2.6vw), 38px);
+
+  --shadow: 0 2px 0 rgba(80, 50, 20, .08), 0 10px 30px rgba(80, 50, 20, .14);
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--maru);
+  background-color: var(--washi);
+  /* 和紙の質感 */
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .33  0 0 0 0 .2  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse at 20% 0%, #fbf6ea 0%, transparent 60%),
+    radial-gradient(ellipse at 100% 100%, var(--washi-2) 0%, transparent 55%);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.yomifuda, .torifuda, .btn, .mode-card, .choice, .head-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button:disabled { cursor: not-allowed; }
+.hidden { display: none !important; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: .05em .45em;
+  border: 1px solid rgba(60, 40, 20, .25);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .7);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: .72em;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--ink-soft);
+  vertical-align: .1em;
+}
+
+:focus { outline: none; }
+:focus-visible, .kb-focus {
+  outline: 3px solid var(--ai) !important;
+  outline-offset: 3px;
+}
+
+/* ---------- 画面切り替え ---------- */
+.screen {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity .35s ease, transform .35s ease, visibility 0s .35s;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.screen.active {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .35s ease, transform .35s ease, visibility 0s;
+  z-index: 1;
+}
+
+/* ---------- キー操作の案内 ---------- */
+.keybar {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.4rem;
+  padding: .55rem 1rem calc(.65rem + env(safe-area-inset-bottom));
+  font-size: .78rem; color: var(--ink-soft);
+  border-top: 1px solid rgba(120, 90, 50, .12);
+  background: rgba(255, 250, 240, .55);
+}
+.keybar kbd { margin: 0 .1em; }
+
+/* =========================================================
+   ホーム
+   ========================================================= */
+.home-header {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  padding: clamp(.8rem, 3vh, 2rem) 1.5rem clamp(.4rem, 1.5vh, 1rem);
+}
+.title-wrap { text-align: center; }
+.title-sub {
+  margin: 0 0 .2rem; letter-spacing: .5em; font-size: .85rem; color: var(--kin);
+  font-family: var(--mincho);
+}
+.title {
+  margin: 0; font-family: var(--mincho); font-weight: 700;
+  display: flex; align-items: baseline; justify-content: center; gap: .6rem;
+}
+.title span {
+  font-size: clamp(2rem, 5.5vh, 3.4rem); letter-spacing: .12em;
+  background: linear-gradient(180deg, #3a2a22 0%, #1d1513 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.title small {
+  font-size: clamp(1rem, 2.6vh, 1.5rem); color: #fff; letter-spacing: .2em;
+  background: var(--shu); padding: .15em .5em .15em .7em; border-radius: 4px;
+  box-shadow: 0 3px 0 #8f2a1b;
+}
+.icon-btn {
+  position: absolute; right: 1.5rem; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; gap: .4rem;
+  border: 1px solid rgba(120, 90, 50, .25); background: var(--paper);
+  padding: .5rem .8rem; border-radius: 999px; box-shadow: var(--shadow);
+  font-size: .9rem;
+}
+.icon-btn:hover { background: #fff; }
+.gear { font-size: 1.1rem; }
+
+.home-main {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2.5rem);
+  align-items: center;
+  padding: clamp(.5rem, 2vh, 1.5rem) clamp(1rem, 5vw, 4rem);
+  max-width: 1280px; width: 100%; margin: 0 auto;
+}
+.modes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: clamp(.7rem, 1.8vh, 1.2rem);
+}
+.mode-card {
+  position: relative;
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto;
+  column-gap: 1rem; align-items: center; text-align: left;
+  padding: clamp(1.2rem, 5.5vh, 3rem) 1.3rem;
+  border: 1px solid rgba(120, 90, 50, .2);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,250,240,.9)),
+    var(--paper);
+  box-shadow: var(--shadow);
+  transition: transform .18s ease, box-shadow .18s ease, background .18s;
+  overflow: hidden;
+}
+.mode-card::after { /* 金の縁取り */
+  content: ""; position: absolute; inset: 5px; border-radius: 10px;
+  border: 1px solid var(--kin-soft); pointer-events: none;
+}
+.mode-card:hover:not(:disabled), .mode-card:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 2px 0 rgba(80, 50, 20, .08), 0 16px 34px rgba(80, 50, 20, .2);
+}
+.mode-icon {
+  grid-row: 1 / span 2;
+  width: clamp(2.8rem, 7vh, 3.6rem); aspect-ratio: 1;
+  display: grid; place-items: center;
+  font-family: var(--mincho); font-weight: 700; font-size: clamp(1.4rem, 3.6vh, 1.9rem);
+  color: #fff; background: var(--shu); border-radius: 50%;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.15);
+}
+.mode-card[data-mode="random"] .mode-icon { background: var(--ai); }
+.mode-card[data-mode="kimari"] .mode-icon { background: var(--kin); }
+.mode-card[data-mode="review"] .mode-icon { background: var(--matsu); }
+.mode-name { font-family: var(--mincho); font-weight: 700; font-size: clamp(1.1rem, 2.8vh, 1.45rem); }
+.mode-desc { font-size: .82rem; color: var(--ink-soft); }
+.mode-card kbd { position: absolute; right: .8rem; top: .7rem; }
+.mode-card:disabled { filter: grayscale(1); opacity: .45; box-shadow: none; }
+.mode-card .badge {
+  display: inline-block; margin-left: .4em; padding: 0 .5em; border-radius: 999px;
+  background: var(--beni); color: #fff; font-size: .75rem; font-family: var(--maru);
+  vertical-align: .15em;
+}
+
+.progress-panel {
+  background: rgba(255, 250, 240, .8);
+  border: 1px solid rgba(120, 90, 50, .18);
+  border-radius: var(--radius);
+  padding: clamp(.8rem, 2.2vh, 1.4rem);
+  box-shadow: var(--shadow);
+}
+.progress-top { display: flex; gap: 1.2rem; align-items: center; margin-bottom: clamp(.6rem, 1.6vh, 1rem); }
+.ring {
+  --size: clamp(92px, 15vh, 128px);
+  width: var(--size); aspect-ratio: 1; border-radius: 50%; flex: none;
+  background: conic-gradient(var(--matsu) calc(var(--p) * 1%), #e6dcc8 0);
+  display: grid; place-items: center;
+  transition: --p 1s;
+}
+.ring-inner {
+  width: 78%; aspect-ratio: 1; border-radius: 50%; background: var(--paper);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.08);
+}
+.ring-num { font-family: var(--mincho); font-weight: 700; font-size: clamp(1.6rem, 4vh, 2.3rem); line-height: 1; color: var(--matsu); }
+.ring-den { font-size: .72rem; color: var(--ink-soft); }
+.legend p { margin: .15rem 0; font-size: .88rem; display: flex; align-items: center; gap: .45rem; }
+.legend b { margin-left: auto; padding-left: 1rem; font-family: var(--mincho); font-size: 1.05rem; }
+.legend-title { font-family: var(--mincho); font-weight: 700; font-size: 1rem !important; }
+.legend .rank { margin-top: .4rem; color: var(--shu); font-family: var(--mincho); font-weight: 700; }
+.dot { width: .8em; height: .8em; border-radius: 3px; display: inline-block; }
+.dot.ok { background: var(--matsu); }
+.dot.ng { background: var(--beni); }
+.dot.none { background: var(--nezumi); }
+
+.grid100 {
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px;
+}
+.grid100 .cell {
+  aspect-ratio: 1.25; border-radius: 3px;
+  display: grid; place-items: center;
+  font-size: clamp(.5rem, 1.15vh, .68rem); color: rgba(255,255,255,.95);
+  background: var(--nezumi);
+  font-variant-numeric: tabular-nums;
+  transition: background .3s, transform .3s;
+}
+.grid100 .cell.ok { background: var(--matsu); }
+.grid100 .cell.ng { background: var(--beni); }
+.grid100 .cell.none { color: rgba(60,40,20,.45); }
+.grid100 .cell.pop { animation: pop .6s ease; }
+@keyframes pop { 40% { transform: scale(1.35); } }
+
+/* =========================================================
+   選択画面
+   ========================================================= */
+.sub-header, .play-header {
+  display: flex; align-items: center; gap: 1rem;
+  padding: clamp(.6rem, 2vh, 1.1rem) 1.5rem;
+}
+.sub-header h2 { margin: 0; font-family: var(--mincho); font-size: clamp(1.2rem, 3vh, 1.7rem); }
+.back-btn {
+  border: 1px solid rgba(120, 90, 50, .25); background: var(--paper);
+  border-radius: 999px; padding: .4rem .9rem; font-size: .88rem; box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+.back-btn:hover { background: #fff; }
+.select-main {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: .5rem clamp(1rem, 5vw, 4rem) 1.5rem;
+  max-width: 1200px; width: 100%; margin: 0 auto;
+}
+.select-section h3 {
+  font-family: var(--mincho); font-size: 1.05rem; margin: 1rem 0 .6rem;
+  display: flex; align-items: center; gap: .6rem;
+}
+.select-section h3::before { content: ""; width: 6px; height: 1.1em; background: var(--shu); border-radius: 2px; }
+.select-section h3 small { font-family: var(--maru); font-weight: normal; color: var(--ink-soft); font-size: .78rem; }
+.choice-grid { display: grid; gap: .7rem; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.choice-grid.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.choice {
+  position: relative;
+  display: flex; flex-direction: column; gap: .25rem; align-items: flex-start;
+  padding: .8rem .9rem .75rem; text-align: left;
+  border: 1px solid rgba(120, 90, 50, .2); border-radius: 12px;
+  background: var(--paper); box-shadow: var(--shadow);
+  transition: transform .15s, box-shadow .15s;
+}
+.choice:hover, .choice:focus-visible { transform: translateY(-2px); }
+.choice .c-title { font-family: var(--mincho); font-weight: 700; font-size: 1.1rem; }
+.choice .c-sub { font-size: .76rem; color: var(--ink-soft); }
+.choice kbd { position: absolute; right: .55rem; top: .55rem; }
+.mini-bar { width: 100%; height: 6px; border-radius: 3px; background: #e6dcc8; overflow: hidden; display: flex; margin-top: .2rem; }
+.mini-bar i { display: block; height: 100%; }
+.mini-bar .ok { background: var(--matsu); }
+.mini-bar .ng { background: var(--beni); }
+.head-groups { display: grid; grid-template-columns: max-content max-content; gap: .6rem 3rem; grid-auto-flow: column; grid-template-rows: repeat(5, auto); }
+.head-row { display: flex; align-items: center; gap: .6rem; }
+.head-row-label { width: 5.2em; font-size: .78rem; color: var(--ink-soft); flex: none; }
+.head-btn {
+  min-width: 3.6rem; padding: .45rem .7rem .4rem;
+  border: 1px solid rgba(120, 90, 50, .2); border-radius: 10px;
+  background: var(--paper); box-shadow: var(--shadow);
+  font-family: var(--mincho); font-weight: 700; font-size: 1.35rem;
+  display: flex; flex-direction: column; align-items: center; line-height: 1.1;
+  transition: transform .15s;
+}
+.head-btn:hover, .head-btn:focus-visible { transform: translateY(-2px); }
+.head-btn small { font-family: var(--maru); font-weight: normal; font-size: .62rem; color: var(--ink-soft); }
+.head-btn.all-ok { background: var(--matsu-soft); }
+
+/* =========================================================
+   プレイ画面
+   ========================================================= */
+.play-label { font-family: var(--mincho); font-weight: 700; font-size: 1.05rem; }
+.play-progress { margin-left: auto; display: flex; align-items: center; gap: .8rem; font-variant-numeric: tabular-nums; font-size: .95rem; }
+.pips { display: flex; gap: 5px; }
+.pips i { width: 11px; height: 11px; border-radius: 50%; background: #e2d7c1; transition: background .3s, transform .3s; }
+.pips i.ok { background: var(--matsu); }
+.pips i.ng { background: var(--beni); }
+.pips i.now { background: var(--kin); transform: scale(1.35); }
+
+.stage {
+  flex: 1; min-height: 0;
+  display: grid; place-items: center;
+  perspective: 1400px;
+  padding: 0 1rem;
+}
+.card-zone {
+  display: flex; align-items: center; justify-content: center;
+  gap: calc(var(--fs) * 1.6);
+}
+.card-zone.enter { animation: zoneIn .45s cubic-bezier(.2,.8,.3,1) both; }
+.card-zone.leave-ok { animation: leaveRight .38s ease-in both; }
+.card-zone.leave-ng { animation: leaveLeft .38s ease-in both; }
+@keyframes zoneIn { from { opacity: 0; transform: translateY(26px) scale(.97); } }
+@keyframes leaveRight { to { opacity: 0; transform: translateX(120px) rotate(4deg); } }
+@keyframes leaveLeft { to { opacity: 0; transform: translateX(-120px) rotate(-4deg); } }
+
+/* ---------- 読み札 ---------- */
+.yomifuda {
+  position: relative;
+  font-size: var(--fs);
+  min-width: calc(var(--fs) * 12);
+  padding: .55em 1em .9em;
+  border-radius: .5em;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,0) 40%),
+    #fbf4e2;
+  box-shadow:
+    0 0 0 .14em #fff8e8,
+    0 0 0 .24em var(--kin),
+    0 0 0 .3em #fff8e8,
+    0 1.1em 2em rgba(70, 40, 10, .25);
+  display: flex; flex-direction: column;
+}
+.yomifuda::before { /* 上部の飾り帯 */
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2.1em;
+  border-radius: .5em .5em 0 0;
+  background:
+    radial-gradient(circle at 50% 100%, transparent 38%, rgba(181,138,58,.25) 40%, transparent 44%, transparent 56%, rgba(181,138,58,.2) 58%, transparent 62%) 0 0 / 1.4em .7em,
+    linear-gradient(180deg, #f3e6c7, #efe0bb);
+  border-bottom: 1px solid var(--kin-soft);
+  pointer-events: none;
+}
+.yf-head {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; gap: .4em; height: 1.55em;
+  font-size: .7em;
+}
+.yf-no {
+  font-family: var(--mincho); font-weight: 700;
+  background: var(--shu); color: #fff; border-radius: .3em;
+  padding: .05em .55em; box-shadow: 0 .12em 0 #8f2a1b;
+  letter-spacing: .05em;
+}
+.yf-no b { font-size: 1.35em; margin: 0 .08em; }
+.yf-status { margin-left: auto; font-size: .78em; padding: .1em .6em; border-radius: 999px; background: #eee5d3; color: var(--ink-soft); }
+.yf-status.ok { background: var(--matsu-soft); color: var(--matsu); }
+.yf-status.ng { background: var(--beni-soft); color: var(--beni); }
+
+.yf-body {
+  position: relative; flex: 1;
+  writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
+  font-family: var(--mincho); font-weight: 600;
+  line-height: 2.15;
+  margin-top: .75em;
+  display: block;
+  height: 10.6em;           /* 1行（縦）の長さ */
+}
+.ku { display: block; white-space: nowrap; letter-spacing: .04em; }
+/* 縦書きでは inline-start＝上、block-start＝右 */
+.ku.k2 { padding-inline-start: 1em; }  /* 散らし書き風に少しずらす */
+.ku.k3 { padding-inline-start: 2em; }
+.shimo-wrap { position: relative; display: block; margin-block-start: .5em; }
+.ku.s1 { padding-inline-start: .6em; }
+.ku.s2 { padding-inline-start: 1.6em; }
+ruby { ruby-position: over; }
+rt {
+  font-size: .46em; font-weight: 500; font-family: var(--maru);
+  color: #7d6a5c; letter-spacing: 0; line-height: 1;
+}
+.kim { color: var(--shu); }
+rt .kim { color: var(--shu); font-weight: 700; }
+.ku.kami .kim:not(rt *) {
+  text-shadow: 0 0 .5em rgba(196, 62, 42, .18);
+}
+.yf-body .shimo, .yf-body .author { transition: opacity .5s ease, filter .5s ease, transform .5s ease; }
+.yomifuda:not(.revealed) .shimo,
+.yomifuda:not(.revealed) .author { opacity: 0; filter: blur(.4em); transform: translateY(.4em); }
+.yomifuda.revealed .s1 { transition-delay: .05s; }
+.yomifuda.revealed .s2 { transition-delay: .25s; }
+.yomifuda.revealed .author { transition-delay: .45s; }
+.author {
+  display: block; text-align: end; margin-block-start: .6em;
+  font-size: .56em; font-weight: 500; color: var(--ink-soft);
+  line-height: 2.2; white-space: nowrap;
+}
+.author rt { font-size: .55em; }
+.hide-mark {
+  position: absolute; inset: .2em -.1em;
+  writing-mode: horizontal-tb;
+  display: grid; place-items: center;
+  border: 2px dashed rgba(181, 138, 58, .55); border-radius: .4em;
+  font-family: var(--mincho); color: var(--kin); font-size: 1em;
+  background: rgba(255, 248, 232, .6);
+  transition: opacity .35s, transform .35s;
+}
+.hide-mark span { font-size: 2.2em; line-height: 1; }
+.hide-mark small { display: block; font-size: .42em; font-family: var(--maru); margin-top: .3em; letter-spacing: .1em; }
+.yomifuda.revealed .hide-mark { opacity: 0; transform: scale(.85); pointer-events: none; }
+
+.kimari-info {
+  margin-top: .7em; text-align: center; font-size: .6em;
+  color: var(--ink-soft);
+}
+.kimari-info b {
+  font-family: var(--mincho); font-size: 1.45em; color: var(--shu);
+  background: var(--shu-soft); padding: .02em .45em; border-radius: .3em; margin: 0 .2em;
+  letter-spacing: .08em;
+}
+.yomi-wrap { display: flex; flex-direction: column; align-items: center; font-size: var(--fs); }
+.yomi-wrap .kimari-info { font-size: calc(var(--fs) * .6); margin-top: 1.3em; }
+.tts-btn {
+  margin-top: .6em; font-size: calc(var(--fs) * .5);
+  border: 1px solid rgba(120,90,50,.25); background: var(--paper); border-radius: 999px;
+  padding: .3em .9em;
+}
+.tts-btn.speaking { background: var(--kin-soft); }
+
+/* ---------- 取り札 ---------- */
+.tori-wrap { display: flex; flex-direction: column; align-items: center; gap: .6em; font-size: var(--fs); }
+.tori-caption { font-size: .55em; color: var(--ink-soft); letter-spacing: .2em; }
+.torifuda {
+  position: relative;
+  width: 8.6em;
+  height: 12em;
+  transform-style: preserve-3d;
+  transition: transform .7s cubic-bezier(.3,.7,.3,1);
+}
+.torifuda.flipped { transform: rotateY(180deg); }
+.tf-face {
+  position: absolute; inset: 0; border-radius: .45em;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+.tf-back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(233,216,174,.35) 0 1px, transparent 1.5px) 0 0 / .9em .9em,
+    linear-gradient(145deg, #2d5139, var(--tori-back));
+  box-shadow: inset 0 0 0 .22em #1b3223, inset 0 0 0 .3em rgba(233,216,174,.6), 0 1em 1.8em rgba(20, 40, 25, .3);
+  display: grid; place-items: center;
+}
+.tf-back span {
+  writing-mode: vertical-rl; font-family: var(--mincho); font-weight: 700;
+  color: var(--kin-soft); letter-spacing: .5em; font-size: .9em;
+  border: 1px solid rgba(233,216,174,.5); padding: .9em .35em;
+}
+.tf-front {
+  transform: rotateY(180deg);
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 .18em #fff, inset 0 0 0 .26em #3f6b4e, 0 1em 1.8em rgba(20, 40, 25, .25);
+  writing-mode: vertical-rl;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: .9em .6em;
+  font-family: var(--mincho); font-weight: 700;
+  font-size: 1.32em; line-height: 1.55; letter-spacing: .08em;
+}
+.tf-front .tl { display: block; white-space: nowrap; }
+.tf-front .tl + .tl { margin-inline-start: .2em; }
+
+/* ---------- ボタン ---------- */
+.controls { padding: .4rem 1rem clamp(.5rem, 1.6vh, 1rem); }
+.controls-row { display: flex; justify-content: center; gap: 1.2rem; }
+.btn {
+  border: none; border-radius: 999px;
+  padding: .8rem 1.8rem; font-size: 1.05rem; font-weight: 700;
+  box-shadow: 0 4px 0 rgba(0,0,0,.18), 0 8px 18px rgba(0,0,0,.12);
+  transition: transform .12s, box-shadow .12s, filter .12s;
+  display: inline-flex; align-items: center; gap: .6rem;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.2); }
+.btn kbd { background: rgba(255,255,255,.85); }
+.btn small kbd { font-size: .62em; opacity: .9; }
+.btn-reveal { background: var(--ai); color: #fff; min-width: 16rem; justify-content: center; font-size: 1.15rem; }
+.btn-ok { background: var(--matsu); color: #fff; min-width: 13rem; justify-content: center; }
+.btn-ng { background: var(--beni); color: #fff; min-width: 13rem; justify-content: center; }
+.btn-continue { background: var(--shu); color: #fff; font-size: 1.15rem; padding: .85rem 2.2rem; }
+.btn-home { background: var(--paper); color: var(--ink); border: 1px solid rgba(120,90,50,.25); }
+.btn-danger { background: var(--beni); color: #fff; }
+.btn:hover { filter: brightness(1.06); }
+.btn.flash { animation: flash .35s; }
+@keyframes flash { 50% { transform: scale(1.06); filter: brightness(1.2); } }
+.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+/* =========================================================
+   結果画面
+   ========================================================= */
+.result-main {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); text-align: center;
+}
+.result-main > :first-child { margin-top: auto; }
+.result-main > :last-child { margin-bottom: auto; }
+.result-mode { margin: 0; color: var(--ink-soft); font-family: var(--mincho); letter-spacing: .1em; }
+.result-score {
+  margin: .4rem 0 .2rem; font-family: var(--mincho); font-size: clamp(1.4rem, 3.8vh, 2rem);
+}
+.result-score .big {
+  font-size: 2.6em; color: var(--shu); margin: 0 .1em; display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.result-score .big.bump { animation: pop .5s; }
+.result-phrase {
+  margin: .2rem 0 .4rem; font-size: clamp(1.1rem, 3vh, 1.45rem); font-weight: 700;
+  color: var(--ai);
+  opacity: 0; transform: translateY(8px); transition: opacity .5s .5s, transform .5s .5s;
+}
+.result-phrase.show { opacity: 1; transform: none; }
+.result-milestone { margin: 0 0 .6rem; min-height: 1.4em; color: var(--kin); font-weight: 700; }
+.result-list {
+  list-style: none; padding: 0; margin: .4rem 0 1rem;
+  display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; max-width: 760px;
+}
+.result-list li {
+  display: flex; flex-direction: column; align-items: center;
+  min-width: 4.8rem; padding: .45rem .5rem .4rem; border-radius: 10px;
+  background: var(--paper); box-shadow: var(--shadow);
+  border-top: 4px solid var(--nezumi);
+  animation: zoneIn .4s both;
+}
+.result-list li.ok { border-top-color: var(--matsu); }
+.result-list li.ng { border-top-color: var(--beni); }
+.result-list .r-no { font-size: .72rem; color: var(--ink-soft); }
+.result-list .r-k { font-family: var(--mincho); font-weight: 700; font-size: 1.1rem; color: var(--shu); }
+.result-list .r-mark { font-size: .9rem; font-weight: 700; }
+.result-list li.ok .r-mark { color: var(--matsu); }
+.result-list li.ng .r-mark { color: var(--beni); }
+.result-overall { display: flex; align-items: center; gap: .8rem; margin-bottom: 1.4rem; font-size: .92rem; color: var(--ink-soft); }
+.result-overall b { font-family: var(--mincho); font-size: 1.3rem; color: var(--matsu); }
+.result-overall em { font-style: normal; color: var(--shu); font-weight: 700; margin-left: .4em; }
+.bar { width: min(320px, 40vw); height: 12px; background: #e6dcc8; border-radius: 6px; overflow: hidden; }
+.bar-fill { height: 100%; width: 0; background: linear-gradient(90deg, #5d9a62, var(--matsu)); border-radius: 6px; transition: width 1s .3s ease; }
+.result-buttons { display: flex; gap: 1rem; }
+
+/* =========================================================
+   モーダル
+   ========================================================= */
+.modal {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center;
+  background: rgba(40, 28, 18, .4);
+  animation: fadeIn .2s;
+}
+@keyframes fadeIn { from { opacity: 0; } }
+.modal-box {
+  width: min(560px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto;
+  background: var(--paper); border-radius: 16px; padding: 1.4rem 1.6rem;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  animation: zoneIn .3s both;
+}
+.modal-box.small { width: min(420px, calc(100vw - 2rem)); text-align: center; }
+.modal-box h2 { margin: 0 0 1rem; font-family: var(--mincho); }
+.setting {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .75rem 0; border-bottom: 1px dashed rgba(120,90,50,.2);
+}
+.setting-label { font-size: .95rem; }
+.setting-label small { display: block; font-size: .75rem; color: var(--ink-soft); }
+.setting-note { font-size: .82rem; color: var(--beni); }
+.setting.danger { border-bottom: none; }
+.toggle {
+  width: 3.4rem; height: 1.9rem; border-radius: 999px; border: none; flex: none;
+  background: #d6ccba; position: relative; transition: background .2s;
+}
+.toggle::after {
+  content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.5rem; height: 1.5rem;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s;
+}
+.toggle.on { background: var(--matsu); }
+.toggle.on::after { transform: translateX(1.5rem); }
+.seg { display: flex; border-radius: 999px; overflow: hidden; border: 1px solid rgba(120,90,50,.3); flex: none; }
+.seg button { border: none; background: transparent; padding: .4rem .8rem; font-size: .82rem; }
+.seg button + button { border-left: 1px solid rgba(120,90,50,.3); }
+.seg button.on { background: var(--ai); color: #fff; }
+.modal-actions { display: flex; justify-content: center; gap: 1rem; margin-top: 1.2rem; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 4.5rem; transform: translateX(-50%); z-index: 60;
+  background: rgba(42, 35, 32, .92); color: #fff; padding: .6rem 1.2rem; border-radius: 999px;
+  font-size: .9rem; animation: zoneIn .3s both;
+}
+
+/* =========================================================
+   花びら
+   ========================================================= */
+.bg-petals { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.petal {
+  position: absolute; top: -40px;
+  width: 14px; height: 11px;
+  background: radial-gradient(ellipse at 30% 30%, #fde3ea, #f4a9bd 70%);
+  border-radius: 80% 0 80% 0;
+  opacity: .85;
+  animation: fall linear forwards;
+}
+@keyframes fall {
+  0%   { transform: translate(0, 0) rotate(0deg); }
+  100% { transform: translate(var(--dx, 80px), 110vh) rotate(var(--rot, 540deg)); }
+}
+
+/* =========================================================
+   画面が小さいとき（iPad 縦向きなど）
+   ========================================================= */
+@media (max-width: 900px) {
+  .head-groups { grid-template-columns: 1fr; grid-auto-flow: row; grid-template-rows: none; }
+  .head-row { flex-wrap: wrap; }
+  .home-main { grid-template-columns: 1fr; overflow-y: auto; align-content: start; }
+  .choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choice-grid.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root { --fs: clamp(15px, min(2.6vh, 3.4vw), 28px); }
+}
+
+/* ---------- タブレット（縦向き）：札を縦にならべて大きく ---------- */
+@media (orientation: portrait) and (min-width: 601px) {
+  :root { --fs: clamp(17px, min(3.05vh, 5vw), 40px); }
+  .home-main { grid-template-columns: 1fr; overflow-y: auto; align-content: start; max-width: 780px; }
+  .grid100 .cell { aspect-ratio: 1.8; }
+  .choice-grid, .choice-grid.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-zone { flex-direction: column; gap: calc(var(--fs) * .8); }
+  .tori-wrap { font-size: calc(var(--fs) * .62); flex-direction: row; gap: .8em; }
+  .tori-caption { writing-mode: vertical-rl; font-size: .8em; }
+}
+
+/* ---------- スマホ（縦向き） ---------- */
+@media (max-width: 600px) {
+  :root { --fs: clamp(15px, min(5.6vw, 2.75vh), 26px); }
+
+  /* ホーム */
+  .home-header { padding: .9rem 1rem .5rem; justify-content: flex-start; }
+  .title-wrap { text-align: left; }
+  .title-sub { font-size: .7rem; letter-spacing: .3em; }
+  .title { justify-content: flex-start; gap: .45rem; }
+  .title span { font-size: 2rem; letter-spacing: .06em; }
+  .title small { font-size: .9rem; letter-spacing: .1em; }
+  .icon-btn { right: 1rem; padding: .55rem .7rem; }
+  .icon-btn span:not(.gear) { display: none; }
+  .home-main { padding: .4rem 1rem 1.2rem; gap: 1rem; }
+  .modes { grid-template-columns: 1fr 1fr; gap: .7rem; }
+  .mode-card {
+    grid-template-columns: 1fr; grid-template-rows: auto auto auto;
+    justify-items: start; row-gap: .3rem; padding: .9rem .9rem .8rem;
+  }
+  .mode-icon { grid-row: auto; width: 2.4rem; font-size: 1.2rem; }
+  .mode-name { font-size: 1.1rem; }
+  .mode-desc { font-size: .72rem; }
+  .progress-panel { padding: .9rem; }
+  .ring { --size: 86px; }
+  .legend p { font-size: .8rem; }
+
+  /* 選択画面 */
+  .sub-header { padding: .7rem 1rem; gap: .7rem; }
+  .sub-header h2 { font-size: 1.05rem; line-height: 1.4; }
+  .select-main { padding: 0 1rem calc(1.2rem + env(safe-area-inset-bottom)); }
+  .choice-grid, .choice-grid.cols-6 { grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .choice { padding: .7rem .75rem; }
+  .choice .c-title { font-size: 1rem; }
+  .head-row { gap: .45rem; }
+  .head-row-label { width: 100%; }
+  .head-btn { min-width: 3.1rem; font-size: 1.2rem; padding: .4rem .5rem .35rem; }
+
+  /* 練習画面：札を縦にならべる */
+  .play-header { padding: .6rem 1rem; gap: .7rem; }
+  .play-label { flex: 1; min-width: 0; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .play-progress { margin-left: 0; }
+  .pips { display: none; }
+  .play-count, #play-count { white-space: nowrap; }
+  .stage { padding: 0 .75rem; }
+  .card-zone { flex-direction: column; gap: .9rem; }
+  .yomi-wrap .kimari-info { margin-top: .9em; }
+  .tori-wrap { font-size: calc(var(--fs) * .62); flex-direction: row; gap: .8em; }
+  .tori-caption { writing-mode: vertical-rl; font-size: .8em; }
+  .controls { padding: .4rem .9rem .7rem; }
+  .controls-row { gap: .7rem; }
+  .btn { padding: .85rem 1rem; font-size: 1rem; }
+  .btn-reveal { min-width: 0; width: 100%; }
+  .btn-ok, .btn-ng { min-width: 0; flex: 1; justify-content: center; }
+
+  /* 結果画面 */
+  .result-main { padding: 1.2rem 1rem calc(1.2rem + env(safe-area-inset-bottom)); }
+  .result-score { font-size: 1.25rem; line-height: 1.5; }
+  .result-score .big { font-size: 2.4em; }
+  .result-score-tail { display: block; }
+  .result-phrase { font-size: 1.05rem; }
+  .result-milestone { font-size: .9rem; }
+  .result-list { gap: .4rem; }
+  .result-list li { min-width: 0; width: calc(50% - .2rem); flex-direction: row; justify-content: space-between; gap: .4rem; padding: .45rem .7rem; border-top: none; border-left: 4px solid var(--nezumi); }
+  .result-list li.ok { border-left-color: var(--matsu); }
+  .result-list li.ng { border-left-color: var(--beni); }
+  .result-list .r-k { font-size: .95rem; }
+  .result-overall { flex-wrap: wrap; justify-content: center; gap: .4rem .7rem; font-size: .85rem; }
+  .bar { width: 100%; order: 3; }
+  .result-buttons { flex-direction: column; width: 100%; gap: .7rem; }
+  .result-buttons .btn { justify-content: center; }
+
+  /* 設定 */
+  .modal-box { padding: 1.2rem 1.1rem; }
+  .setting { flex-wrap: wrap; }
+  .setting .seg { margin-left: auto; }
+}
+
+/* ---------- スマホ（横向き）など、高さが低い画面 ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --fs: clamp(12px, 3.9vh, 22px); }
+  .home-header { padding: .5rem 1.5rem .3rem; }
+  .title-sub { display: none; }
+  .title span { font-size: 1.7rem; }
+  .title small { font-size: .85rem; }
+  .home-main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; overflow-y: auto; padding-bottom: 1rem; }
+  .mode-card { padding: .8rem .9rem; column-gap: .7rem; }
+  .mode-icon { width: 2.4rem; font-size: 1.2rem; }
+  .mode-name { font-size: 1rem; white-space: nowrap; }
+  .mode-desc { font-size: .68rem; }
+  .progress-panel { padding: .7rem; }
+  .progress-top { gap: .8rem; margin-bottom: .5rem; }
+  .ring { --size: 76px; }
+  .legend p { font-size: .78rem; margin: 0; }
+  .grid100 .cell { aspect-ratio: 2; font-size: .5rem; }
+  .play-header, .sub-header { padding: .4rem 1.2rem; }
+  .yomi-wrap .kimari-info { margin-top: .6em; }
+  .tts-btn { margin-top: .35em; }
+  .controls { padding: .2rem 1rem .5rem; }
+  .btn { padding: .6rem 1.4rem; }
+  .result-main { padding: .8rem 1.5rem; }
+  .result-score { margin: .1rem 0; font-size: 1.3rem; }
+  .result-list { margin: .2rem 0 .6rem; gap: .35rem; max-width: 820px; }
+  .result-list li { flex-direction: row; gap: .4rem; min-width: 0; padding: .3rem .6rem; border-top: none; border-left: 4px solid var(--nezumi); }
+  .result-list li.ok { border-left-color: var(--matsu); }
+  .result-list li.ng { border-left-color: var(--beni); }
+  .result-list .r-k { font-size: .9rem; }
+  .result-score .big { font-size: 2em; }
+  .result-phrase { font-size: 1rem; margin: 0; }
+  .result-milestone { margin-bottom: .2rem; font-size: .85rem; }
+  .result-overall { margin-bottom: .7rem; }
+}
+
+/* ---------- タッチ操作の端末（キーボード案内は出さない） ---------- */
+@media (hover: none) {
+  .keybar { display: none; }
+  kbd { display: none !important; }
+  .screen { padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .bg-petals { display: none; }
+}
+
+/* =========================================================
+   v2：二十日修行
+   ========================================================= */
+.v2 {
+  --b0: var(--nezumi); --b1: #e9a293; --b2: #eab45e; --b3: #d8c752; --b4: #8dbf78; --b5: var(--matsu);
+}
+.muted { color: var(--ink-soft); font-size: .85em; }
+.b0 { --bc: var(--b0); } .b1 { --bc: var(--b1); } .b2 { --bc: var(--b2); }
+.b3 { --bc: var(--b3); } .b4 { --bc: var(--b4); } .b5 { --bc: var(--b5); }
+.dot.b0, .dot.b1, .dot.b2, .dot.b3, .dot.b4, .dot.b5 { background: var(--bc); }
+.v2 .grid100 .cell { background: var(--bc); color: rgba(255,255,255,.95); border: none; padding: 0; }
+.v2 .grid100 .cell.b0 { color: rgba(60,40,20,.45); }
+.v2 .grid100 .cell.b2, .v2 .grid100 .cell.b3 { color: rgba(60,40,20,.7); }
+.v2 .grid100 .cell:hover { transform: scale(1.15); }
+.btn-sm { padding: .45rem 1rem; font-size: .88rem; }
+.setting-btns { display: flex; gap: .5rem; flex: none; }
+.link-btn {
+  display: block; margin: .8rem auto 0; border: none; background: none;
+  color: var(--ai); font-size: .88rem; text-decoration: underline; text-underline-offset: .2em;
+}
+
+/* ---------- はじめに ---------- */
+.welcome {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; gap: clamp(.8rem, 2.5vh, 1.6rem);
+  padding: 1.5rem 1.2rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+.welcome > :first-child { margin-top: auto; }
+.welcome > :last-child { margin-bottom: auto; }
+.welcome .title { margin-top: -.6rem; }
+.welcome-box {
+  max-width: 640px; background: rgba(255,250,240,.85); border: 1px solid rgba(120,90,50,.18);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.2rem 1.5rem;
+}
+.lead { margin: 0 0 .8rem; font-weight: 700; line-height: 1.7; }
+.method-list { list-style: none; padding: 0; margin: 0 0 .8rem; display: grid; gap: .55rem; }
+.method-list li { font-size: .9rem; line-height: 1.6; padding-left: 7.4em; position: relative; }
+.method-list b {
+  position: absolute; left: 0; top: .05em; width: 6.8em; text-align: center; white-space: nowrap;
+  font-family: var(--mincho); font-size: .9em; color: #fff; background: var(--ai);
+  border-radius: 4px; padding: .05em 0;
+}
+.welcome-box .note { margin: 0; font-size: .8rem; color: var(--ink-soft); line-height: 1.7; }
+
+/* ---------- ホーム ---------- */
+.home2 {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 2rem); align-items: start; align-content: center;
+  padding: clamp(.4rem, 1.5vh, 1.2rem) clamp(1rem, 4vw, 3rem) 1.2rem;
+  max-width: 1280px; width: 100%; margin: 0 auto;
+}
+.home-left { display: flex; flex-direction: column; gap: clamp(.8rem, 2vh, 1.2rem); min-width: 0; }
+.mission {
+  position: relative; background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow);
+  border: 1px solid rgba(120,90,50,.2); padding: clamp(1rem, 2.6vh, 1.6rem) clamp(1rem, 2.5vw, 1.8rem);
+}
+.mission::after { content: ""; position: absolute; inset: 5px; border-radius: 10px; border: 1px solid var(--kin-soft); pointer-events: none; }
+.m-head { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+.m-day {
+  flex: none; font-family: var(--mincho); font-weight: 700; font-size: clamp(1.6rem, 4.5vh, 2.4rem); line-height: 1;
+  color: #fff; background: var(--shu); border-radius: 10px; padding: .25em .4em .2em; box-shadow: 0 4px 0 #8f2a1b;
+}
+.m-day small { font-size: .45em; margin-left: .1em; }
+.m-theme { font-family: var(--mincho); font-weight: 700; font-size: clamp(1.1rem, 2.8vh, 1.5rem); line-height: 1.4; }
+.m-list { margin: .2rem 0 .6rem; padding-left: 1.2rem; line-height: 1.8; }
+.m-list b { color: var(--shu); font-family: var(--mincho); font-size: 1.15em; }
+.m-tip { margin: 0 0 .9rem; font-size: .86rem; line-height: 1.6; background: #f6edd8; border-radius: 8px; padding: .5rem .75rem; }
+.m-done { margin: .2rem 0 .3rem; font-weight: 700; color: var(--matsu); font-size: 1.1rem; }
+.m-next { margin: 0 0 .9rem; font-size: .92rem; color: var(--ink-soft); }
+.m-btns { display: flex; flex-wrap: wrap; gap: .7rem; position: relative; z-index: 1; }
+.m-btns .btn-reveal { min-width: 0; font-size: 1rem; }
+.m-btns .btn-home { font-size: .98rem; }
+
+.calendar-wrap { background: rgba(255,250,240,.8); border: 1px solid rgba(120,90,50,.18); border-radius: var(--radius); padding: .8rem 1rem 1rem; box-shadow: var(--shadow); }
+.panel-title { margin: 0 0 .5rem; font-family: var(--mincho); font-weight: 700; font-size: .95rem; }
+.calendar { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+.cal {
+  position: relative; aspect-ratio: 1 / 1.05; border-radius: 6px; background: #fff;
+  border: 1px solid rgba(120,90,50,.18);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1em;
+  overflow: hidden;
+}
+.cal-n { font-family: var(--mincho); font-weight: 700; font-size: clamp(.8rem, 1.9vh, 1.05rem); line-height: 1; }
+.cal-l { font-size: clamp(.5rem, 1.1vh, .62rem); color: var(--ink-soft); white-space: nowrap; letter-spacing: -.02em; }
+.cal.now { border: 2px solid var(--shu); background: var(--shu-soft); }
+.cal.done { background: #f3ead6; }
+.cal.done { justify-content: flex-start; align-items: flex-start; padding: .15em .3em; }
+.cal.done .cal-n { opacity: .5; font-size: clamp(.65rem, 1.5vh, .85rem); }
+.m-day.word { font-size: clamp(1.1rem, 3vh, 1.5rem); padding: .35em .5em; }
+.cal.done .cal-l { display: none; }
+.cal-stamp {
+  position: absolute; right: 8%; bottom: 8%; width: 60%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--shu); background: rgba(255,250,240,.7);
+  display: grid; place-items: center; color: var(--shu); font-family: var(--mincho); font-weight: 700;
+  font-size: clamp(.55rem, 1.3vh, .78rem); transform: rotate(-12deg); opacity: .9;
+}
+
+/* ---------- セッション ---------- */
+.sbar { width: clamp(80px, 18vw, 220px); height: 8px; background: #e6dcc8; border-radius: 4px; overflow: hidden; }
+.sbar-fill { height: 100%; width: 0; background: var(--kin); transition: width .3s; }
+.session-body {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center;
+  padding: .3rem clamp(.8rem, 3vw, 2rem) 1rem;
+}
+.session-body > :first-child { margin-top: auto; }
+.session-body > :last-child { margin-bottom: auto; }
+.enter { animation: zoneIn .35s cubic-bezier(.2,.8,.3,1) both; }
+
+/* 取り札（表だけ） */
+.tcard {
+  --tf: var(--fs);
+  font-size: calc(var(--tf) * 1.32);
+  width: 6.5em; height: 9.1em; flex: none;
+  background: #fffdf6; border-radius: .34em;
+  box-shadow: inset 0 0 0 .14em #fff, inset 0 0 0 .2em #3f6b4e, 0 .5em 1.2em rgba(20,40,25,.18);
+  writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: .68em .45em;
+  font-family: var(--mincho); font-weight: 700; line-height: 1.55; letter-spacing: .08em;
+}
+.tcard .tl { display: block; white-space: nowrap; }
+.tcard .tl + .tl { margin-inline-start: .2em; }
+
+/* 一覧 */
+.overview { width: min(760px, 100%); background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.2rem 1.5rem; text-align: center; }
+.overview h2 { margin: 0 0 .5rem; font-family: var(--mincho); }
+.overview h2 small { font-size: .7em; color: var(--ink-soft); }
+.ov-tip { margin: 0 0 .8rem; font-size: .88rem; line-height: 1.6; text-align: left; background: #f6edd8; border-radius: 8px; padding: .5rem .75rem; }
+.ov-list { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem 1.2rem; text-align: left; }
+.ov-list li { display: flex; align-items: baseline; gap: .5rem; padding: .3rem .2rem; border-bottom: 1px dashed rgba(120,90,50,.2); min-width: 0; }
+.ov-k { font-family: var(--mincho); font-weight: 700; font-size: 1.25rem; color: var(--shu); min-width: 4.5em; }
+.ov-arrow { color: var(--kin); }
+.ov-t { font-family: var(--mincho); font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-no { font-size: .72rem; color: var(--ink-soft); }
+.ov-note { margin: .4rem 0 1rem; font-size: .82rem; color: var(--ink-soft); }
+
+/* 札の全情報 */
+.intro, .answer { display: flex; flex-direction: column; align-items: center; gap: .6rem; width: 100%; max-width: 1100px; }
+.intro-count, .ans-head { margin: 0; text-align: center; }
+.ans-head { font-size: 1.05rem; }
+.ans-head b { color: var(--shu); font-family: var(--mincho); }
+.ans-x { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--beni); color: #fff; font-weight: 700; margin-right: .2em; }
+.ans-note { margin: 0; font-size: .82rem; color: var(--ink-soft); }
+.study {
+  display: grid; grid-template-columns: auto minmax(16rem, 26rem); gap: clamp(1rem, 2.5vw, 2.2rem);
+  align-items: center; justify-content: center; width: 100%;
+}
+.study-cards { display: flex; align-items: center; gap: calc(var(--fs) * .7); font-size: calc(var(--fs) * .78); justify-content: center; }
+.study-cards .yomifuda { font-size: 1em; }
+.study-tori { display: flex; flex-direction: column; align-items: center; gap: .4em; }
+.study-tori .tcard { --tf: calc(var(--fs) * .62); }
+.cap { margin: 0; font-size: .5em; color: var(--ink-soft); letter-spacing: .2em; }
+.study-info { display: flex; flex-direction: column; gap: .7rem; min-width: 0; text-align: left; }
+.ii-kimari { margin: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-size: .9rem; color: var(--ink-soft); }
+.ii-kimari b { font-family: var(--mincho); font-size: 1.9rem; color: var(--shu); background: var(--shu-soft); padding: 0 .4em; border-radius: 6px; letter-spacing: .08em; }
+.ii-kimari span { font-size: .8rem; border: 1px solid var(--kin); color: var(--kin); border-radius: 999px; padding: .05em .6em; }
+.ii-row { display: flex; flex-direction: column; gap: .25rem; }
+.ii-label { font-size: .75rem; color: var(--ink-soft); font-weight: 700; letter-spacing: .05em; }
+.ii-imi { margin: 0; line-height: 1.7; font-size: .95rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip {
+  display: inline-block; font-family: var(--mincho); font-weight: 700; font-size: .95rem;
+  padding: .1em .6em; border-radius: 999px; background: #eee5d3; color: var(--ink-soft); border: none;
+}
+.chip.known { background: var(--matsu-soft); color: var(--matsu); }
+.chip.miss { background: var(--beni-soft); color: var(--beni); }
+.chip.slow { background: #f6e6bf; color: #8a6418; }
+button.chip:hover { filter: brightness(.95); }
+.ii-memo textarea {
+  font: inherit; font-size: .92rem; width: 100%; resize: vertical; min-height: 3.2em;
+  border: 1px solid rgba(120,90,50,.3); border-radius: 8px; background: #fff; padding: .45rem .6rem;
+}
+.ii-memo textarea:focus { outline: 2px solid var(--ai); }
+.intro-actions { display: flex; align-items: center; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.intro-actions .tts-btn { margin: 0; font-size: .9rem; padding: .55rem 1rem; }
+
+/* ---------- クイズ ---------- */
+.quiz { display: flex; align-items: center; justify-content: center; gap: clamp(1.2rem, 4vw, 3.5rem); width: 100%; }
+.q-prompt { display: flex; flex-direction: column; align-items: center; gap: .7rem; font-size: var(--fs); }
+.q-ask { margin: 0; font-size: 1rem; color: var(--ink-soft); font-family: var(--maru); }
+.q-ask b { color: var(--ink); }
+.yomifuda.kami-only { min-width: 0; }
+.quiz-A .q-prompt .yomifuda { font-size: calc(var(--fs) * .92); }
+.q-options { display: grid; grid-template-columns: repeat(2, auto); gap: clamp(.6rem, 1.6vh, 1rem); }
+.opt {
+  position: relative; border: none; background: transparent; padding: 0; border-radius: 10px;
+  transition: transform .15s, opacity .25s, filter .25s;
+}
+.opt:hover:not(:disabled) { transform: translateY(-3px); }
+.opt-key {
+  position: absolute; z-index: 2; left: -.45rem; top: -.45rem;
+  width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--ai); color: #fff;
+  display: grid; place-items: center; font-size: .9rem; font-weight: 700; box-shadow: 0 2px 4px rgba(0,0,0,.2);
+}
+.opt-tori .tcard { --tf: calc(var(--fs) * .56); transition: box-shadow .2s; }
+.opt.correct .tcard, .opt-kim.correct { box-shadow: 0 0 0 4px var(--matsu), 0 .5em 1.2em rgba(20,40,25,.2); }
+.opt.wrong .tcard, .opt-kim.wrong { box-shadow: 0 0 0 4px var(--beni); }
+.opt.wrong { animation: shake .35s; }
+.opt.correct .opt-key { background: var(--matsu); }
+.opt.wrong .opt-key { background: var(--beni); }
+.opt.dim { opacity: .35; filter: grayscale(.6); }
+.quiz-B .q-prompt .tcard { --tf: calc(var(--fs) * .82); }
+.opt-kim {
+  min-width: 9.5em; padding: .8em 1.2em; background: var(--paper);
+  border: 1px solid rgba(120,90,50,.25); box-shadow: var(--shadow); border-radius: 12px;
+  font-size: calc(var(--fs) * .78);
+}
+.opt-kim .opt-key { font-size: .65em; width: 1.9em; height: 1.9em; }
+.opt-text { font-family: var(--mincho); font-weight: 700; font-size: 1.4em; letter-spacing: .1em; color: var(--ink); }
+.q-timer { width: min(420px, 70vw); height: 5px; background: #e6dcc8; border-radius: 3px; overflow: hidden; margin-top: 1rem; flex: none; }
+.q-timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--kin), #d9b25c); }
+.q-feedback { height: 2rem; margin-top: .5rem; font-weight: 700; font-size: 1.25rem; opacity: 0; transition: opacity .15s; flex: none; }
+.q-feedback.show { opacity: 1; }
+.q-feedback.good { color: var(--matsu); }
+.q-feedback.slow { color: #a2761c; }
+.q-feedback.bad { color: var(--beni); }
+.q-feedback small { font-size: .7em; font-weight: normal; }
+
+/* ---------- 結果 ---------- */
+.stamp-wrap { margin-bottom: .4rem; }
+.day-stamp {
+  width: clamp(92px, 16vh, 130px); aspect-ratio: 1; border-radius: 50%;
+  border: 5px double var(--shu); color: var(--shu);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--mincho); font-weight: 700; transform: rotate(-10deg);
+  animation: stampIn .5s cubic-bezier(.3,1.6,.5,1) both;
+  background: rgba(196,62,42,.05);
+}
+.day-stamp span { font-size: clamp(2.2rem, 5.5vh, 3.2rem); line-height: 1; }
+.day-stamp small { font-size: .9rem; letter-spacing: .2em; }
+@keyframes stampIn { from { transform: rotate(-10deg) scale(2.2); opacity: 0; } }
+.done-stats { margin: .2rem 0; color: var(--ink-soft); }
+.done-stats b { color: var(--ink); font-family: var(--mincho); font-size: 1.2em; }
+.done-learned { margin: .4rem 0; max-width: 760px; line-height: 2.1; }
+.done-learned .chip { margin: 0 .15rem; }
+.next-day { margin: .3rem 0 .6rem; font-size: .98rem; }
+.next-day b { color: var(--shu); }
+.done-tip { max-width: 560px; margin: 0 0 1rem; font-size: .85rem; line-height: 1.6; background: #ece6f3; border-radius: 10px; padding: .6rem .9rem; color: #46406a; }
+.verdict { margin: .2rem 0; font-family: var(--mincho); font-weight: 700; font-size: 2rem; letter-spacing: .2em; }
+.verdict.pass { color: var(--shu); }
+.verdict.fail { color: var(--ai); }
+.crit { margin: 0 0 .5rem; font-size: .9rem; color: var(--ink-soft); }
+.cert {
+  position: relative; width: min(520px, 100%); margin: .6rem 0 1rem; padding: 1.4rem 1.6rem 1.2rem;
+  background: #fffdf4; border-radius: 6px; text-align: center;
+  box-shadow: inset 0 0 0 6px #fffdf4, inset 0 0 0 8px var(--kin), inset 0 0 0 11px #fffdf4, inset 0 0 0 12px var(--kin), var(--shadow);
+  font-family: var(--mincho);
+}
+.cert-head { margin: 0; font-size: 1.8rem; font-weight: 700; letter-spacing: .3em; }
+.cert-title { margin: .2rem 0 .8rem; color: var(--kin); font-weight: 700; }
+.cert-body { margin: 0 0 .6rem; line-height: 1.9; font-size: .95rem; }
+.cert-score, .cert-date { margin: .1rem 0; font-size: .88rem; color: var(--ink-soft); }
+.cert-seal {
+  position: absolute; right: 1.3rem; bottom: 1rem; width: 3.6rem; height: 3.6rem; border-radius: 6px;
+  background: var(--shu); color: #fff; font-weight: 700; font-size: .8rem; line-height: 1.3;
+  display: grid; place-items: center; transform: rotate(8deg); opacity: .9;
+}
+
+/* ---------- 札の一覧 ---------- */
+.legend-row { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: 0 0 .8rem; }
+.legend-row p { margin: 0; }
+.legend-row b { padding-left: .3rem; }
+.card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); gap: .5rem; }
+.lcard {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .1rem;
+  padding: .45rem .6rem .5rem; border-radius: 10px; text-align: left;
+  border: 1px solid rgba(120,90,50,.2); border-left: 6px solid var(--bc); background: var(--paper); box-shadow: var(--shadow);
+}
+.lcard:hover { transform: translateY(-2px); }
+.lc-no { font-size: .7rem; color: var(--ink-soft); }
+.lc-k { font-family: var(--mincho); font-weight: 700; color: var(--shu); font-size: 1.05rem; white-space: nowrap; letter-spacing: -.02em; }
+.lc-memo { position: absolute; right: .45rem; top: .3rem; font-size: .8rem; color: var(--kin); }
+.modal-box.wide { width: min(1000px, calc(100vw - 2rem)); }
+.cd-head { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+.cd-head h2 { margin: 0 !important; }
+.cd-box { font-size: .8rem; padding: .15em .7em; border-radius: 999px; background: var(--bc); color: #fff; }
+.cd-box.b0, .cd-box.b2, .cd-box.b3 { color: var(--ink); }
+.cd-stats { margin: .8rem 0 0; font-size: .82rem; color: var(--ink-soft); text-align: center; }
+#modal-card .study-cards { font-size: calc(var(--fs) * .62); }
+
+/* ---------- v2：画面幅ごとの調整 ---------- */
+@media (max-width: 900px) {
+  .home2 { grid-template-columns: 1fr; align-content: start; max-width: 720px; }
+  .study { grid-template-columns: 1fr; justify-items: center; }
+  .study-info { width: min(560px, 100%); }
+}
+@media (orientation: portrait) and (min-width: 601px) {
+  .home2 { grid-template-columns: 1fr; align-content: start; max-width: 760px; }
+  .study { grid-template-columns: 1fr; justify-items: center; }
+  .study-info { width: min(620px, 100%); }
+  .quiz { flex-direction: column; gap: 1.2rem; }
+  .q-options { grid-template-columns: repeat(4, auto); }
+  .quiz-B .q-options { grid-template-columns: repeat(2, auto); }
+  .opt-tori .tcard { --tf: min(calc(var(--fs) * .62), calc((100vw - 7rem) / 4 / 8.6)); }
+}
+@media (max-width: 600px) {
+  .welcome-box { padding: 1rem 1.1rem; }
+  .method-list li { padding-left: 0; padding-top: 1.6em; }
+  .method-list b { top: 0; width: auto; padding: .05em .6em; white-space: nowrap; }
+  .home2 { padding: .3rem 1rem 1.2rem; gap: .9rem; }
+  .mission { padding: 1rem; }
+  .m-btns .btn { width: 100%; justify-content: center; }
+  .calendar-wrap { padding: .7rem .7rem .8rem; }
+  .calendar { gap: 3px; }
+  .cal-l { font-size: .48rem; }
+  .sbar { width: 64px; }
+  .session-body { padding: .2rem .75rem .8rem; }
+  .overview { padding: 1rem; }
+  .ov-list { grid-template-columns: 1fr; }
+  .study-cards { font-size: calc(var(--fs) * .74); gap: .6em; }
+  .study-tori .tcard { --tf: calc(var(--fs) * .5); }
+  .intro-actions .btn { width: 100%; justify-content: center; }
+  .quiz { flex-direction: column; gap: .8rem; }
+  .q-options { grid-template-columns: repeat(4, minmax(0, auto)); gap: .45rem; }
+  .opt-tori .tcard { --tf: calc((100vw - 3.4rem) / 4 / 8.6); }
+  .opt-key { width: 1.4rem; height: 1.4rem; font-size: .78rem; left: -.3rem; top: -.3rem; }
+  .quiz-B .q-options { grid-template-columns: 1fr 1fr; width: 100%; }
+  .opt-kim { min-width: 0; width: 100%; padding: .7em .5em; font-size: calc(var(--fs) * .8); }
+  .q-timer { margin-top: .7rem; }
+  .modal-box.wide { padding: 1rem .8rem; }
+  .cert { padding: 1.2rem 1rem 1rem; }
+  .cert-head { font-size: 1.5rem; }
+  .cert-body { font-size: .85rem; }
+  .cert-seal { width: 3rem; height: 3rem; font-size: .7rem; right: .8rem; bottom: .7rem; }
+  .card-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .home2 { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-content: start; }
+  .m-head { margin-bottom: .3rem; }
+  .m-list { margin: 0 0 .4rem; line-height: 1.6; }
+  .m-tip { display: none; }
+  .cal { aspect-ratio: 1.4; }
+  .cal-l { display: none; }
+  .study { grid-template-columns: auto minmax(14rem, 22rem); }
+  .study-cards { font-size: calc(var(--fs) * .85); }
+  .study-info { gap: .4rem; }
+  .ii-imi { font-size: .82rem; line-height: 1.5; }
+  .quiz { gap: 1.5rem; }
+  .opt-tori .tcard { --tf: calc(var(--fs) * .64); }
+  .q-timer { margin-top: .4rem; }
+  .q-feedback { height: 1.5rem; margin-top: .2rem; font-size: 1.05rem; }
+  .day-stamp { width: 70px; }
+  .day-stamp span { font-size: 1.8rem; }
+}
+
+</style>
+</head>
+<body class="v2">
+<div class="bg-petals" aria-hidden="true"></div>
+
+<!-- ===================== はじめに ===================== -->
+<section id="screen-welcome" class="screen" aria-label="はじめに">
+  <main class="welcome">
+    <p class="title-sub">百首を二十日で</p>
+    <h1 class="title"><span>百人一首</span><small>二十日修行</small></h1>
+    <div class="welcome-box">
+      <p class="lead">1日15〜25分、20日間で100首すべてを「決まり字で取れる」ようにするプログラムです。</p>
+      <ul class="method-list">
+        <li><b>間隔反復</b>忘れかけたころに復習が来るよう、札ごとに次の復習日を自動で決めます。</li>
+        <li><b>テスト効果</b>見て覚えるより「思い出す」ほうが定着します。毎回クイズで答えます。</li>
+        <li><b>見分ける練習</b>選択肢には、出だしが似た札をわざと混ぜます。</li>
+        <li><b>意味づけ</b>歌の意味を読み、自分なりの覚え方をメモできます。</li>
+      </ul>
+      <p class="note">1日に進めるのは1日分だけです。休んだ日があっても、続きから再開できます。<br>
+      iPhone・iPad では、ホーム画面に追加してから使ってください（記録が消えにくくなります）。</p>
+    </div>
+    <button class="btn btn-continue" data-nav id="btn-begin">1日目をはじめる <kbd>Enter</kbd></button>
+  </main>
+</section>
+
+<!-- ===================== ホーム ===================== -->
+<section id="screen-home" class="screen" aria-label="ホーム">
+  <header class="home-header">
+    <div class="title-wrap">
+      <p class="title-sub">百首を二十日で</p>
+      <h1 class="title"><span>百人一首</span><small>二十日修行</small></h1>
+    </div>
+    <button class="icon-btn" id="btn-settings" data-nav aria-label="設定">
+      <span class="gear" aria-hidden="true">⚙</span><span>設定</span><kbd>S</kbd>
+    </button>
+  </header>
+
+  <main class="home2">
+    <div class="home-left">
+      <div class="mission" id="mission"></div>
+      <div class="calendar-wrap">
+        <p class="panel-title">二十日の歩み</p>
+        <div class="calendar" id="calendar"></div>
+      </div>
+    </div>
+    <aside class="progress-panel">
+      <div class="progress-top">
+        <div class="ring" id="ring" style="--p:0">
+          <div class="ring-inner"><span class="ring-num" id="ring-num">0</span><span class="ring-den">首 定着</span></div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="grid100" id="grid100"></div>
+      <button class="link-btn" data-nav id="btn-list">札の一覧・メモを見る <kbd>L</kbd></button>
+    </aside>
+  </main>
+
+  <footer class="keybar" id="home-keybar">
+    <span><kbd>Enter</kbd> 修行をはじめる</span>
+    <span><kbd>L</kbd> 札の一覧</span>
+    <span><kbd>S</kbd> 設定</span>
+  </footer>
+</section>
+
+<!-- ===================== 学習セッション ===================== -->
+<section id="screen-session" class="screen" aria-label="学習">
+  <header class="play-header">
+    <button class="back-btn" data-nav id="btn-session-home"><kbd>Esc</kbd> ホーム</button>
+    <div class="play-label" id="session-label"></div>
+    <div class="play-progress">
+      <div class="sbar"><div class="sbar-fill" id="sbar"></div></div>
+      <span id="session-count">0 / 0</span>
+    </div>
+  </header>
+  <main class="session-body" id="session-body"></main>
+  <footer class="keybar" id="session-keybar"></footer>
+</section>
+
+<!-- ===================== 結果 ===================== -->
+<section id="screen-done" class="screen" aria-label="結果">
+  <main class="result-main" id="done-body"></main>
+</section>
+
+<!-- ===================== 札の一覧 ===================== -->
+<section id="screen-list" class="screen" aria-label="札の一覧">
+  <header class="sub-header">
+    <button class="back-btn" data-nav id="btn-list-back"><kbd>Esc</kbd> もどる</button>
+    <h2>札の一覧</h2>
+  </header>
+  <main class="select-main">
+    <div class="legend legend-row" id="list-legend"></div>
+    <div class="card-list" id="card-list"></div>
+  </main>
+</section>
+
+<!-- ===================== 札の詳細 ===================== -->
+<div class="modal hidden" id="modal-card" role="dialog" aria-modal="true" aria-label="札の詳細">
+  <div class="modal-box wide" id="card-detail"></div>
+</div>
+
+<!-- ===================== 設定 ===================== -->
+<div class="modal hidden" id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-box">
+    <h2 id="settings-title">設定</h2>
+    <div class="setting tts-only">
+      <span class="setting-label">クイズで上の句を読み上げる</span>
+      <button class="toggle" data-nav data-setting="autoRead"></button>
+    </div>
+    <div class="setting tts-only">
+      <span class="setting-label">読み上げの速さ</span>
+      <div class="seg" role="group">
+        <button data-nav data-rate="slow">ゆっくり</button>
+        <button data-nav data-rate="normal">ふつう</button>
+        <button data-nav data-rate="fast">はやい</button>
+      </div>
+    </div>
+    <p class="setting-note tts-missing hidden">このブラウザでは日本語の読み上げが使えません。</p>
+    <div class="setting">
+      <span class="setting-label">取り札の濁点（゛）<small>本物の取り札には濁点がありません</small></span>
+      <div class="seg" role="group">
+        <button data-nav data-dakuten="0">本物どおり（なし）</button>
+        <button data-nav data-dakuten="1">あり</button>
+      </div>
+    </div>
+    <div class="setting">
+      <span class="setting-label">バックアップ<small>記録をファイルに保存／保存したファイルから戻す</small></span>
+      <div class="setting-btns">
+        <button class="btn btn-home btn-sm" data-nav id="btn-export">書き出す</button>
+        <button class="btn btn-home btn-sm" data-nav id="btn-import">読み込む</button>
+        <input type="file" id="file-import" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="setting danger">
+      <span class="setting-label">記録のリセット<small>20日間の記録とメモをすべて消して、1日目に戻ります</small></span>
+      <button class="btn btn-danger btn-sm" data-nav id="btn-reset">リセット</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-home" data-nav id="btn-settings-close">閉じる <kbd>Esc</kbd></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 確認 ===================== -->
+<div class="modal hidden" id="modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal-box small">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-home" data-nav id="btn-confirm-no">やめる</button>
+      <button class="btn btn-danger" data-nav id="btn-confirm-yes">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+/*
+ * 小倉百人一首 データ
+ *
+ * 書き方のルール
+ *   {漢字|よみ}  … ふりがな付き（よみは現代の発音）
+ *   か{ほ|お}    … 昔の仮名づかいで発音が違う文字にもふりがなを付ける
+ *   半角スペース … 句の区切り（カードでは改行になる）
+ *
+ *   kami  : 上の句
+ *   shimo : 下の句
+ *   tori  : 取り札（下の句を昔の仮名づかいのひらがなで）
+ *
+ * 決まり字は上の句の「よみ」から自動で計算する（app.js）。
+ */
+const POEMS = [
+  { no: 1, author: "{天智天皇|てんじてんのう}",
+    kami: "{秋|あき}の{田|た}の かり{ほ|お}の{庵|いお}の {苫|とま}をあらみ",
+    shimo: "わが{衣手|ころもで}は {露|つゆ}にぬれつつ",
+    tori: "わがころもでは つゆにぬれつつ" },
+  { no: 2, author: "{持統天皇|じとうてんのう}",
+    kami: "{春|はる}{過|す}ぎて {夏|なつ}{来|き}にけらし {白妙|しろたえ}の",
+    shimo: "{衣|ころも}ほす{てふ|ちょう} {天|あま}の{香具山|かぐやま}",
+    tori: "ころもほすてふ あまのかぐやま" },
+  { no: 3, author: "{柿本人麻呂|かきのもとのひとまろ}",
+    kami: "あしびきの {山鳥|やまどり}の{尾|お}の しだり{尾|お}の",
+    shimo: "ながながし{夜|よ}を ひとりかも{寝|ね}む",
+    tori: "ながながしよを ひとりかもねむ" },
+  { no: 4, author: "{山部赤人|やまべのあかひと}",
+    kami: "{田子|たご}の{浦|うら}に うち{出|い}でてみれば {白妙|しろたえ}の",
+    shimo: "{富士|ふじ}の{高嶺|たかね}に {雪|ゆき}は{降|ふ}りつつ",
+    tori: "ふじのたかねに ゆきはふりつつ" },
+  { no: 5, author: "{猿丸大夫|さるまるだゆう}",
+    kami: "{奥山|おくやま}に {紅葉|もみじ}{踏|ふ}み{分|わ}け {鳴|な}く{鹿|しか}の",
+    shimo: "{声|こえ}{聞|き}く{時|とき}ぞ {秋|あき}は{悲|かな}しき",
+    tori: "こゑきくときぞ あきはかなしき" },
+  { no: 6, author: "{中納言家持|ちゅうなごんやかもち}",
+    kami: "かささぎの {渡|わた}せる{橋|はし}に {置|お}く{霜|しも}の",
+    shimo: "{白|しろ}きを{見|み}れば {夜|よ}ぞ{更|ふ}けにける",
+    tori: "しろきをみれば よぞふけにける" },
+  { no: 7, author: "{安倍仲麿|あべのなかまろ}",
+    kami: "{天|あま}の{原|はら} ふりさけ{見|み}れば {春日|かすが}なる",
+    shimo: "{三笠|みかさ}の{山|やま}に {出|い}でし{月|つき}かも",
+    tori: "みかさのやまに いでしつきかも" },
+  { no: 8, author: "{喜撰法師|きせんほうし}",
+    kami: "わが{庵|いお}は {都|みやこ}のたつみ しかぞ{住|す}む",
+    shimo: "{世|よ}をう{ぢ|じ}{山|やま}と {人|ひと}はい{ふ|う}なり",
+    tori: "よをうぢやまと ひとはいふなり" },
+  { no: 9, author: "{小野小町|おののこまち}",
+    kami: "{花|はな}の{色|いろ}は {移|うつ}りにけりな いた{づ|ず}らに",
+    shimo: "わが{身|み}{世|よ}にふる ながめせしまに",
+    tori: "わがみよにふる ながめせしまに" },
+  { no: 10, author: "{蝉丸|せみまる}",
+    kami: "これやこの {行|ゆ}くも{帰|かえ}るも {別|わか}れては",
+    shimo: "{知|し}るも{知|し}らぬも {逢坂|おうさか}の{関|せき}",
+    tori: "しるもしらぬも あふさかのせき" },
+  { no: 11, author: "{参議篁|さんぎたかむら}",
+    kami: "わたの{原|はら} {八十島|やそしま}かけて {漕|こ}ぎ{出|い}でぬと",
+    shimo: "{人|ひと}には{告|つ}げよ {海人|あま}の{釣船|つりぶね}",
+    tori: "ひとにはつげよ あまのつりぶね" },
+  { no: 12, author: "{僧正遍昭|そうじょうへんじょう}",
+    kami: "{天|あま}つ{風|かぜ} {雲|くも}の{通|かよ}{ひ|い}{路|じ} {吹|ふ}き{閉|と}{ぢ|じ}よ",
+    shimo: "{を|お}とめの{姿|すがた} しばしとどめむ",
+    tori: "をとめのすがた しばしとどめむ" },
+  { no: 13, author: "{陽成院|ようぜいいん}",
+    kami: "{筑波嶺|つくばね}の {峰|みね}より{落|お}つる みなの{川|がわ}",
+    shimo: "{恋|こい}ぞつもりて {淵|ふち}となりぬる",
+    tori: "こひぞつもりて ふちとなりぬる" },
+  { no: 14, author: "{河原左大臣|かわらのさだいじん}",
+    kami: "{陸奥|みちのく}の しのぶも{ぢ|じ}ずり {誰|たれ}ゆ{ゑ|え}に",
+    shimo: "{乱|みだ}れそめにし {我|われ}ならなくに",
+    tori: "みだれそめにし われならなくに" },
+  { no: 15, author: "{光孝天皇|こうこうてんのう}",
+    kami: "{君|きみ}がため {春|はる}の{野|の}に{出|い}でて {若菜|わかな}{摘|つ}む",
+    shimo: "わが{衣手|ころもで}に {雪|ゆき}は{降|ふ}りつつ",
+    tori: "わがころもでに ゆきはふりつつ" },
+  { no: 16, author: "{中納言行平|ちゅうなごんゆきひら}",
+    kami: "{立|た}ち{別|わか}れ いなばの{山|やま}の {峰|みね}に{生|お}{ふ|う}る",
+    shimo: "まつとし{聞|き}かば {今|いま}{帰|かえ}り{来|こ}む",
+    tori: "まつとしきかば いまかへりこむ" },
+  { no: 17, author: "{在原業平朝臣|ありわらのなりひらあそん}",
+    kami: "ちはやぶる {神代|かみよ}も{聞|き}かず {竜田川|たつたがわ}",
+    shimo: "からくれな{ゐ|い}に {水|みず}くくるとは",
+    tori: "からくれなゐに みづくくるとは" },
+  { no: 18, author: "{藤原敏行朝臣|ふじわらのとしゆきあそん}",
+    kami: "{住|すみ}の{江|え}の {岸|きし}に{寄|よ}る{波|なみ} よるさ{へ|え}や",
+    shimo: "{夢|ゆめ}の{通|かよ}{ひ|い}{路|じ} {人目|ひとめ}よくらむ",
+    tori: "ゆめのかよひぢ ひとめよくらむ" },
+  { no: 19, author: "{伊勢|いせ}",
+    kami: "{難波潟|なにわがた} {短|みじか}き{葦|あし}の ふしの{間|ま}も",
+    shimo: "{逢|あ}{は|わ}でこの{世|よ}を {過|す}ぐしてよとや",
+    tori: "あはでこのよを すぐしてよとや" },
+  { no: 20, author: "{元良親王|もとよししんのう}",
+    kami: "わびぬれば {今|いま}はた{同|おな}じ {難波|なにわ}なる",
+    shimo: "み{を|お}つくしても {逢|あ}{は|わ}むとぞ{思|おも}{ふ|う}",
+    tori: "みをつくしても あはむとぞおもふ" },
+  { no: 21, author: "{素性法師|そせいほうし}",
+    kami: "{今|いま}{来|こ}むと {言|い}{ひ|い}しばかりに {長月|ながつき}の",
+    shimo: "{有明|ありあけ}の{月|つき}を {待|ま}ち{出|い}でつるかな",
+    tori: "ありあけのつきを まちいでつるかな" },
+  { no: 22, author: "{文屋康秀|ふんやのやすひで}",
+    kami: "{吹|ふ}くからに {秋|あき}の{草木|くさき}の し{を|お}るれば",
+    shimo: "むべ{山風|やまかぜ}を {嵐|あらし}とい{ふ|う}らむ",
+    tori: "むべやまかぜを あらしといふらむ" },
+  { no: 23, author: "{大江千里|おおえのちさと}",
+    kami: "{月|つき}{見|み}れば {千々|ちぢ}にものこそ {悲|かな}しけれ",
+    shimo: "わが{身|み}{一|ひと}つの {秋|あき}にはあらねど",
+    tori: "わがみひとつの あきにはあらねど" },
+  { no: 24, author: "{菅家|かんけ}",
+    kami: "このたびは {幣|ぬさ}もとりあ{へ|え}ず {手向山|たむけやま}",
+    shimo: "{紅葉|もみじ}の{錦|にしき} {神|かみ}のまにまに",
+    tori: "もみぢのにしき かみのまにまに" },
+  { no: 25, author: "{三条右大臣|さんじょうのうだいじん}",
+    kami: "{名|な}にし{負|お}{は|わ}ば {逢坂山|おうさかやま}の さねか{づ|ず}ら",
+    shimo: "{人|ひと}に{知|し}られで くるよしもがな",
+    tori: "ひとにしられで くるよしもがな" },
+  { no: 26, author: "{貞信公|ていしんこう}",
+    kami: "{小倉山|おぐらやま} {峰|みね}のもみ{ぢ|じ}{葉|ば} {心|こころ}あらば",
+    shimo: "{今|いま}ひとたびの みゆき{待|ま}たなむ",
+    tori: "いまひとたびの みゆきまたなむ" },
+  { no: 27, author: "{中納言兼輔|ちゅうなごんかねすけ}",
+    kami: "みかの{原|はら} わきて{流|なが}るる い{づ|ず}み{川|がわ}",
+    shimo: "いつ{見|み}きとてか {恋|こい}しかるらむ",
+    tori: "いつみきとてか こひしかるらむ" },
+  { no: 28, author: "{源宗于朝臣|みなもとのむねゆきあそん}",
+    kami: "{山里|やまざと}は {冬|ふゆ}ぞ{寂|さび}しさ まさりける",
+    shimo: "{人目|ひとめ}も{草|くさ}も かれぬと{思|おも}{へ|え}ば",
+    tori: "ひとめもくさも かれぬとおもへば" },
+  { no: 29, author: "{凡河内躬恒|おおしこうちのみつね}",
+    kami: "{心|こころ}あてに {折|お}らばや{折|お}らむ {初霜|はつしも}の",
+    shimo: "{置|お}きまど{は|わ}せる {白菊|しらぎく}の{花|はな}",
+    tori: "おきまどはせる しらぎくのはな" },
+  { no: 30, author: "{壬生忠岑|みぶのただみね}",
+    kami: "{有明|ありあけ}の つれなく{見|み}えし {別|わか}れより",
+    shimo: "{暁|あかつき}ばかり {憂|う}きものはなし",
+    tori: "あかつきばかり うきものはなし" },
+  { no: 31, author: "{坂上是則|さかのうえのこれのり}",
+    kami: "{朝|あさ}ぼらけ {有明|ありあけ}の{月|つき}と {見|み}るまでに",
+    shimo: "{吉野|よしの}の{里|さと}に {降|ふ}れる{白雪|しらゆき}",
+    tori: "よしののさとに ふれるしらゆき" },
+  { no: 32, author: "{春道列樹|はるみちのつらき}",
+    kami: "{山川|やまがわ}に {風|かぜ}のかけたる しがらみは",
+    shimo: "{流|なが}れもあ{へ|え}ぬ {紅葉|もみじ}なりけり",
+    tori: "ながれもあへぬ もみぢなりけり" },
+  { no: 33, author: "{紀友則|きのとものり}",
+    kami: "ひさかたの {光|ひかり}のどけき {春|はる}の{日|ひ}に",
+    shimo: "し{づ|ず}{心|ごころ}なく {花|はな}の{散|ち}るらむ",
+    tori: "しづごころなく はなのちるらむ" },
+  { no: 34, author: "{藤原興風|ふじわらのおきかぜ}",
+    kami: "{誰|たれ}をかも {知|し}る{人|ひと}にせむ {高砂|たかさご}の",
+    shimo: "{松|まつ}も{昔|むかし}の {友|とも}ならなくに",
+    tori: "まつもむかしの ともならなくに" },
+  { no: 35, author: "{紀貫之|きのつらゆき}",
+    kami: "{人|ひと}はいさ {心|こころ}も{知|し}らず ふるさとは",
+    shimo: "{花|はな}ぞ{昔|むかし}の {香|か}にに{ほ|お}{ひ|い}ける",
+    tori: "はなぞむかしの かににほひける" },
+  { no: 36, author: "{清原深養父|きよはらのふかやぶ}",
+    kami: "{夏|なつ}の{夜|よ}は まだ{宵|よい}ながら {明|あ}けぬるを",
+    shimo: "{雲|くも}のい{づ|ず}こに {月|つき}{宿|やど}るらむ",
+    tori: "くものいづこに つきやどるらむ" },
+  { no: 37, author: "{文屋朝康|ふんやのあさやす}",
+    kami: "{白露|しらつゆ}に {風|かぜ}の{吹|ふ}きしく {秋|あき}の{野|の}は",
+    shimo: "つらぬきとめぬ {玉|たま}ぞ{散|ち}りける",
+    tori: "つらぬきとめぬ たまぞちりける" },
+  { no: 38, author: "{右近|うこん}",
+    kami: "{忘|わす}らるる {身|み}をば{思|おも}{は|わ}ず {誓|ちか}{ひ|い}てし",
+    shimo: "{人|ひと}の{命|いのち}の {惜|お}しくもあるかな",
+    tori: "ひとのいのちの をしくもあるかな" },
+  { no: 39, author: "{参議等|さんぎひとし}",
+    kami: "{浅茅生|あさじう}の {小野|おの}の{篠原|しのはら} しのぶれど",
+    shimo: "あまりてなどか {人|ひと}の{恋|こい}しき",
+    tori: "あまりてなどか ひとのこひしき" },
+  { no: 40, author: "{平兼盛|たいらのかねもり}",
+    kami: "しのぶれど {色|いろ}に{出|い}でにけり わが{恋|こい}は",
+    shimo: "ものや{思|おも}{ふ|う}と {人|ひと}の{問|と}{ふ|う}まで",
+    tori: "ものやおもふと ひとのとふまで" },
+  { no: 41, author: "{壬生忠見|みぶのただみ}",
+    kami: "{恋|こい}す{てふ|ちょう} わが{名|な}はまだき {立|た}ちにけり",
+    shimo: "{人|ひと}{知|し}れずこそ {思|おも}{ひ|い}そめしか",
+    tori: "ひとしれずこそ おもひそめしか" },
+  { no: 42, author: "{清原元輔|きよはらのもとすけ}",
+    kami: "{契|ちぎ}りきな かたみに{袖|そで}を しぼりつつ",
+    shimo: "{末|すえ}の{松山|まつやま} {波|なみ}{越|こ}さじとは",
+    tori: "すゑのまつやま なみこさじとは" },
+  { no: 43, author: "{権中納言敦忠|ごんちゅうなごんあつただ}",
+    kami: "{逢|あ}{ひ|い}{見|み}ての {後|のち}の{心|こころ}に くらぶれば",
+    shimo: "{昔|むかし}はものを {思|おも}{は|わ}ざりけり",
+    tori: "むかしはものを おもはざりけり" },
+  { no: 44, author: "{中納言朝忠|ちゅうなごんあさただ}",
+    kami: "{逢|お}{ふ|う}ことの {絶|た}えてしなくは なかなかに",
+    shimo: "{人|ひと}をも{身|み}をも {恨|うら}みざらまし",
+    tori: "ひとをもみをも うらみざらまし" },
+  { no: 45, author: "{謙徳公|けんとくこう}",
+    kami: "あ{は|わ}れとも い{ふ|う}べき{人|ひと}は {思|おも}{ほ|お}えで",
+    shimo: "{身|み}のいた{づ|ず}らに なりぬべきかな",
+    tori: "みのいたづらに なりぬべきかな" },
+  { no: 46, author: "{曾禰好忠|そねのよしただ}",
+    kami: "{由良|ゆら}の{門|と}を {渡|わた}る{舟人|ふなびと} か{ぢ|じ}を{絶|た}え",
+    shimo: "ゆく{へ|え}も{知|し}らぬ {恋|こい}の{道|みち}かな",
+    tori: "ゆくへもしらぬ こひのみちかな" },
+  { no: 47, author: "{恵慶法師|えぎょうほうし}",
+    kami: "{八重|やえ}むぐら しげれる{宿|やど}の さびしきに",
+    shimo: "{人|ひと}こそ{見|み}えね {秋|あき}は{来|き}にけり",
+    tori: "ひとこそみえね あきはきにけり" },
+  { no: 48, author: "{源重之|みなもとのしげゆき}",
+    kami: "{風|かぜ}をいたみ {岩|いわ}うつ{波|なみ}の おのれのみ",
+    shimo: "くだけてものを {思|おも}{ふ|う}ころかな",
+    tori: "くだけてものを おもふころかな" },
+  { no: 49, author: "{大中臣能宣朝臣|おおなかとみのよしのぶあそん}",
+    kami: "みかきもり {衛士|えじ}のたく{火|ひ}の {夜|よる}は{燃|も}え",
+    shimo: "{昼|ひる}は{消|き}えつつ ものをこそ{思|おも}{へ|え}",
+    tori: "ひるはきえつつ ものをこそおもへ" },
+  { no: 50, author: "{藤原義孝|ふじわらのよしたか}",
+    kami: "{君|きみ}がため {惜|お}しからざりし {命|いのち}さ{へ|え}",
+    shimo: "{長|なが}くもがなと {思|おも}{ひ|い}けるかな",
+    tori: "ながくもがなと おもひけるかな" },
+  { no: 51, author: "{藤原実方朝臣|ふじわらのさねかたあそん}",
+    kami: "かくとだに えやはいぶきの さしも{草|ぐさ}",
+    shimo: "さしも{知|し}らじな {燃|も}ゆる{思|おも}{ひ|い}を",
+    tori: "さしもしらじな もゆるおもひを" },
+  { no: 52, author: "{藤原道信朝臣|ふじわらのみちのぶあそん}",
+    kami: "{明|あ}けぬれば {暮|く}るるものとは {知|し}りながら",
+    shimo: "な{ほ|お}{恨|うら}めしき {朝|あさ}ぼらけかな",
+    tori: "なほうらめしき あさぼらけかな" },
+  { no: 53, author: "{右大将道綱母|うだいしょうみちつなのはは}",
+    kami: "{嘆|なげ}きつつ ひとり{寝|ぬ}る{夜|よ}の {明|あ}くる{間|ま}は",
+    shimo: "いかに{久|ひさ}しき ものとかは{知|し}る",
+    tori: "いかにひさしき ものとかはしる" },
+  { no: 54, author: "{儀同三司母|ぎどうさんしのはは}",
+    kami: "{忘|わす}れじの {行|ゆ}く{末|すえ}までは かたければ",
+    shimo: "{今日|きょう}を{限|かぎ}りの {命|いのち}ともがな",
+    tori: "けふをかぎりの いのちともがな" },
+  { no: 55, author: "{大納言公任|だいなごんきんとう}",
+    kami: "{滝|たき}の{音|おと}は {絶|た}えて{久|ひさ}しく なりぬれど",
+    shimo: "{名|な}こそ{流|なが}れて な{ほ|お}{聞|き}こえけれ",
+    tori: "なこそながれて なほきこえけれ" },
+  { no: 56, author: "{和泉式部|いずみしきぶ}",
+    kami: "あらざらむ この{世|よ}のほかの {思|おも}{ひ|い}{出|で}に",
+    shimo: "{今|いま}ひとたびの {逢|お}{ふ|う}こともがな",
+    tori: "いまひとたびの あふこともがな" },
+  { no: 57, author: "{紫式部|むらさきしきぶ}",
+    kami: "めぐり{逢|あ}{ひ|い}て {見|み}しやそれとも {分|わ}かぬ{間|ま}に",
+    shimo: "{雲隠|くもがく}れにし {夜半|よわ}の{月|つき}かな",
+    tori: "くもがくれにし よはのつきかな" },
+  { no: 58, author: "{大弐三位|だいにのさんみ}",
+    kami: "{有馬山|ありまやま} {猪名|いな}の{笹原|ささはら} {風|かぜ}{吹|ふ}けば",
+    shimo: "いでそよ{人|ひと}を {忘|わす}れやはする",
+    tori: "いでそよひとを わすれやはする" },
+  { no: 59, author: "{赤染衛門|あかぞめえもん}",
+    kami: "やすら{は|わ}で {寝|ね}なましものを {小夜|さよ}{更|ふ}けて",
+    shimo: "かたぶくまでの {月|つき}を{見|み}しかな",
+    tori: "かたぶくまでの つきをみしかな" },
+  { no: 60, author: "{小式部内侍|こしきぶのないし}",
+    kami: "{大江山|おおえやま} いく{野|の}の{道|みち}の {遠|とお}ければ",
+    shimo: "まだふみもみず {天|あま}の{橋立|はしだて}",
+    tori: "まだふみもみず あまのはしだて" },
+  { no: 61, author: "{伊勢大輔|いせのたいふ}",
+    kami: "いにし{へ|え}の {奈良|なら}の{都|みやこ}の {八重桜|やえざくら}",
+    shimo: "{けふ|きょう}{九重|ここのえ}に に{ほ|お}{ひ|い}ぬるかな",
+    tori: "けふここのへに にほひぬるかな" },
+  { no: 62, author: "{清少納言|せいしょうなごん}",
+    kami: "{夜|よ}をこめて {鳥|とり}のそら{音|ね}は はかるとも",
+    shimo: "よに{逢坂|おうさか}の {関|せき}はゆるさじ",
+    tori: "よにあふさかの せきはゆるさじ" },
+  { no: 63, author: "{左京大夫道雅|さきょうのだいぶみちまさ}",
+    kami: "{今|いま}はただ {思|おも}{ひ|い}{絶|た}えなむ とばかりを",
+    shimo: "{人|ひと}{づ|ず}てならで {言|い}{ふ|う}よしもがな",
+    tori: "ひとづてならで いふよしもがな" },
+  { no: 64, author: "{権中納言定頼|ごんちゅうなごんさだより}",
+    kami: "{朝|あさ}ぼらけ {宇治|うじ}の{川霧|かわぎり} たえだえに",
+    shimo: "あら{は|わ}れわたる {瀬々|せぜ}の{網代木|あじろぎ}",
+    tori: "あらはれわたる せぜのあじろぎ" },
+  { no: 65, author: "{相模|さがみ}",
+    kami: "{恨|うら}みわび ほさぬ{袖|そで}だに あるものを",
+    shimo: "{恋|こい}に{朽|く}ちなむ {名|な}こそ{惜|お}しけれ",
+    tori: "こひにくちなむ なこそをしけれ" },
+  { no: 66, author: "{前大僧正行尊|さきのだいそうじょうぎょうそん}",
+    kami: "もろともに あ{は|わ}れと{思|おも}{へ|え} {山桜|やまざくら}",
+    shimo: "{花|はな}よりほかに {知|し}る{人|ひと}もなし",
+    tori: "はなよりほかに しるひともなし" },
+  { no: 67, author: "{周防内侍|すおうのないし}",
+    kami: "{春|はる}の{夜|よ}の {夢|ゆめ}ばかりなる {手枕|たまくら}に",
+    shimo: "か{ひ|い}なく{立|た}たむ {名|な}こそ{惜|お}しけれ",
+    tori: "かひなくたたむ なこそをしけれ" },
+  { no: 68, author: "{三条院|さんじょういん}",
+    kami: "{心|こころ}にも あらでうき{世|よ}に ながら{へ|え}ば",
+    shimo: "{恋|こい}しかるべき {夜半|よわ}の{月|つき}かな",
+    tori: "こひしかるべき よはのつきかな" },
+  { no: 69, author: "{能因法師|のういんほうし}",
+    kami: "{嵐|あらし}{吹|ふ}く {三室|みむろ}の{山|やま}の もみ{ぢ|じ}{葉|ば}は",
+    shimo: "{竜田|たつた}の{川|かわ}の {錦|にしき}なりけり",
+    tori: "たつたのかはの にしきなりけり" },
+  { no: 70, author: "{良暹法師|りょうぜんほうし}",
+    kami: "さびしさに {宿|やど}を{立|た}ち{出|い}でて ながむれば",
+    shimo: "い{づ|ず}こも{同|おな}じ {秋|あき}の{夕暮|ゆうぐ}れ",
+    tori: "いづこもおなじ あきのゆふぐれ" },
+  { no: 71, author: "{大納言経信|だいなごんつねのぶ}",
+    kami: "{夕|ゆう}されば {門田|かどた}の{稲葉|いなば} おと{づ|ず}れて",
+    shimo: "{蘆|あし}のまろやに {秋風|あきかぜ}ぞ{吹|ふ}く",
+    tori: "あしのまろやに あきかぜぞふく" },
+  { no: 72, author: "{祐子内親王家紀伊|ゆうしないしんのうけのきい}",
+    kami: "{音|おと}に{聞|き}く {高師|たかし}の{浜|はま}の あだ{波|なみ}は",
+    shimo: "かけじや{袖|そで}の ぬれもこそすれ",
+    tori: "かけじやそでの ぬれもこそすれ" },
+  { no: 73, author: "{権中納言匡房|ごんちゅうなごんまさふさ}",
+    kami: "{高砂|たかさご}の {尾|お}の{上|え}の{桜|さくら} {咲|さ}きにけり",
+    shimo: "{外山|とやま}の{霞|かすみ} たたずもあらなむ",
+    tori: "とやまのかすみ たたずもあらなむ" },
+  { no: 74, author: "{源俊頼朝臣|みなもとのとしよりあそん}",
+    kami: "{憂|う}かりける {人|ひと}を{初瀬|はつせ}の {山|やま}おろしよ",
+    shimo: "はげしかれとは {祈|いの}らぬものを",
+    tori: "はげしかれとは いのらぬものを" },
+  { no: 75, author: "{藤原基俊|ふじわらのもととし}",
+    kami: "{契|ちぎ}りおきし させもが{露|つゆ}を {命|いのち}にて",
+    shimo: "あ{は|わ}れ{今年|ことし}の {秋|あき}もいぬめり",
+    tori: "あはれことしの あきもいぬめり" },
+  { no: 76, author: "{法性寺入道前関白太政大臣|ほっしょうじにゅうどうさきのかんぱくだいじょうだいじん}",
+    kami: "わたの{原|はら} {漕|こ}ぎ{出|い}でて{見|み}れば ひさかたの",
+    shimo: "{雲居|くもい}にまが{ふ|う} {沖|おき}つ{白波|しらなみ}",
+    tori: "くもゐにまがふ おきつしらなみ" },
+  { no: 77, author: "{崇徳院|すとくいん}",
+    kami: "{瀬|せ}をはやみ {岩|いわ}にせかるる {滝川|たきがわ}の",
+    shimo: "われても{末|すえ}に {逢|あ}{は|わ}むとぞ{思|おも}{ふ|う}",
+    tori: "われてもすゑに あはむとぞおもふ" },
+  { no: 78, author: "{源兼昌|みなもとのかねまさ}",
+    kami: "{淡路島|あわじしま} かよ{ふ|う}{千鳥|ちどり}の {鳴|な}く{声|こえ}に",
+    shimo: "{幾夜|いくよ}{寝覚|ねざ}めぬ {須磨|すま}の{関守|せきもり}",
+    tori: "いくよねざめぬ すまのせきもり" },
+  { no: 79, author: "{左京大夫顕輔|さきょうのだいぶあきすけ}",
+    kami: "{秋風|あきかぜ}に たなびく{雲|くも}の {絶|た}え{間|ま}より",
+    shimo: "もれ{出|い}{づ|ず}る{月|つき}の {影|かげ}のさやけさ",
+    tori: "もれいづるつきの かげのさやけさ" },
+  { no: 80, author: "{待賢門院堀河|たいけんもんいんのほりかわ}",
+    kami: "{長|なが}からむ {心|こころ}も{知|し}らず {黒髪|くろかみ}の",
+    shimo: "{乱|みだ}れて{今朝|けさ}は ものをこそ{思|おも}{へ|え}",
+    tori: "みだれてけさは ものをこそおもへ" },
+  { no: 81, author: "{後徳大寺左大臣|ごとくだいじのさだいじん}",
+    kami: "ほととぎす {鳴|な}きつる{方|かた}を ながむれば",
+    shimo: "ただ{有明|ありあけ}の {月|つき}ぞ{残|のこ}れる",
+    tori: "ただありあけの つきぞのこれる" },
+  { no: 82, author: "{道因法師|どういんほうし}",
+    kami: "{思|おも}{ひ|い}わび さても{命|いのち}は あるものを",
+    shimo: "{憂|う}きにた{へ|え}ぬは {涙|なみだ}なりけり",
+    tori: "うきにたへぬは なみだなりけり" },
+  { no: 83, author: "{皇太后宮大夫俊成|こうたいごうぐうのだいぶしゅんぜい}",
+    kami: "{世|よ}の{中|なか}よ {道|みち}こそなけれ {思|おも}{ひ|い}{入|い}る",
+    shimo: "{山|やま}の{奥|おく}にも {鹿|しか}ぞ{鳴|な}くなる",
+    tori: "やまのおくにも しかぞなくなる" },
+  { no: 84, author: "{藤原清輔朝臣|ふじわらのきよすけあそん}",
+    kami: "ながら{へ|え}ば またこのごろや しのばれむ",
+    shimo: "{憂|う}しと{見|み}し{世|よ}ぞ {今|いま}は{恋|こい}しき",
+    tori: "うしとみしよぞ いまはこひしき" },
+  { no: 85, author: "{俊恵法師|しゅんえほうし}",
+    kami: "{夜|よ}もすがら もの{思|おも}{ふ|う}ころは {明|あ}けやらで",
+    shimo: "{閨|ねや}のひまさ{へ|え} つれなかりけり",
+    tori: "ねやのひまさへ つれなかりけり" },
+  { no: 86, author: "{西行法師|さいぎょうほうし}",
+    kami: "{嘆|なげ}けとて {月|つき}やはものを {思|おも}{は|わ}する",
+    shimo: "かこち{顔|がお}なる わが{涙|なみだ}かな",
+    tori: "かこちがほなる わがなみだかな" },
+  { no: 87, author: "{寂蓮法師|じゃくれんほうし}",
+    kami: "{村雨|むらさめ}の {露|つゆ}もまだ{干|ひ}ぬ {真木|まき}の{葉|は}に",
+    shimo: "{霧|きり}{立|た}ちのぼる {秋|あき}の{夕暮|ゆうぐ}れ",
+    tori: "きりたちのぼる あきのゆふぐれ" },
+  { no: 88, author: "{皇嘉門院別当|こうかもんいんのべっとう}",
+    kami: "{難波江|なにわえ}の {蘆|あし}のかりねの ひとよゆ{ゑ|え}",
+    shimo: "み{を|お}つくしてや {恋|こ}{ひ|い}わたるべき",
+    tori: "みをつくしてや こひわたるべき" },
+  { no: 89, author: "{式子内親王|しょくしないしんのう}",
+    kami: "{玉|たま}の{緒|お}よ {絶|た}えなば{絶|た}えね ながら{へ|え}ば",
+    shimo: "{忍|しの}ぶることの {弱|よわ}りもぞする",
+    tori: "しのぶることの よわりもぞする" },
+  { no: 90, author: "{殷富門院大輔|いんぷもんいんのたいふ}",
+    kami: "{見|み}せばやな {雄島|おじま}のあまの {袖|そで}だにも",
+    shimo: "ぬれにぞぬれし {色|いろ}は{変|か}{は|わ}らず",
+    tori: "ぬれにぞぬれし いろはかはらず" },
+  { no: 91, author: "{後京極摂政前太政大臣|ごきょうごくせっしょうさきのだいじょうだいじん}",
+    kami: "きりぎりす {鳴|な}くや{霜夜|しもよ}の さむしろに",
+    shimo: "{衣|ころも}かたしき ひとりかも{寝|ね}む",
+    tori: "ころもかたしき ひとりかもねむ" },
+  { no: 92, author: "{二条院讃岐|にじょういんのさぬき}",
+    kami: "わが{袖|そで}は {潮干|しおひ}に{見|み}えぬ {沖|おき}の{石|いし}の",
+    shimo: "{人|ひと}こそ{知|し}らね {乾|かわ}く{間|ま}もなし",
+    tori: "ひとこそしらね かわくまもなし" },
+  { no: 93, author: "{鎌倉右大臣|かまくらのうだいじん}",
+    kami: "{世|よ}の{中|なか}は {常|つね}にもがもな {渚|なぎさ}{漕|こ}ぐ",
+    shimo: "あまの{小舟|おぶね}の {綱手|つなで}かなしも",
+    tori: "あまのをぶねの つなでかなしも" },
+  { no: 94, author: "{参議雅経|さんぎまさつね}",
+    kami: "み{吉野|よしの}の {山|やま}の{秋風|あきかぜ} {小夜|さよ}{更|ふ}けて",
+    shimo: "ふるさと{寒|さむ}く {衣|ころも}うつなり",
+    tori: "ふるさとさむく ころもうつなり" },
+  { no: 95, author: "{前大僧正慈円|さきのだいそうじょうじえん}",
+    kami: "お{ほ|お}けなく うき{世|よ}の{民|たみ}に お{ほ|お}{ふ|う}かな",
+    shimo: "わが{立|た}つ{杣|そま}に {墨染|すみぞめ}の{袖|そで}",
+    tori: "わがたつそまに すみぞめのそで" },
+  { no: 96, author: "{入道前太政大臣|にゅうどうさきのだいじょうだいじん}",
+    kami: "{花|はな}さそ{ふ|う} {嵐|あらし}の{庭|にわ}の {雪|ゆき}ならで",
+    shimo: "ふりゆくものは わが{身|み}なりけり",
+    tori: "ふりゆくものは わがみなりけり" },
+  { no: 97, author: "{権中納言定家|ごんちゅうなごんさだいえ}",
+    kami: "{来|こ}ぬ{人|ひと}を まつほの{浦|うら}の {夕|ゆう}なぎに",
+    shimo: "{焼|や}くや{藻塩|もしお}の {身|み}もこがれつつ",
+    tori: "やくやもしほの みもこがれつつ" },
+  { no: 98, author: "{従二位家隆|じゅにいいえたか}",
+    kami: "{風|かぜ}そよぐ ならの{小川|おがわ}の {夕暮|ゆうぐ}れは",
+    shimo: "みそぎぞ{夏|なつ}の しるしなりける",
+    tori: "みそぎぞなつの しるしなりける" },
+  { no: 99, author: "{後鳥羽院|ごとばいん}",
+    kami: "{人|ひと}も{惜|お}し {人|ひと}も{恨|うら}めし あ{ぢ|じ}きなく",
+    shimo: "{世|よ}を{思|おも}{ふ|う}ゆ{ゑ|え}に もの{思|おも}{ふ|う}{身|み}は",
+    tori: "よをおもふゆゑに ものおもふみは" },
+  { no: 100, author: "{順徳院|じゅんとくいん}",
+    kami: "ももしきや {古|ふる}き{軒端|のきば}の しのぶにも",
+    shimo: "な{ほ|お}あまりある {昔|むかし}なりけり",
+    tori: "なほあまりある むかしなりけり" },
+];
+
+</script>
+<script>
+/*
+ * 百人一首の意味（現代語訳・やさしめ）
+ * IMI[番号] で取り出す。精緻化（意味づけ）のために、新しい札を覚えるときに表示する。
+ */
+const IMI = [
+  "",
+  /* 1 */ "秋の田のほとりの仮小屋は、屋根の苫の目が粗いので、番をする私の袖は夜露にぬれ続けることだ。",
+  /* 2 */ "春が過ぎて夏が来たらしい。夏になると白い衣を干すという天の香具山に、真っ白な衣が干してあるよ。",
+  /* 3 */ "山鳥の長く垂れ下がった尾のように長い長い夜を、私はひとりさびしく寝るのだろうか。",
+  /* 4 */ "田子の浦に出て眺めると、真っ白な富士の高い峰に、今も雪が降り続いている。",
+  /* 5 */ "奥山で紅葉を踏み分けて鳴く鹿の声を聞くときこそ、秋はひときわ悲しく感じられる。",
+  /* 6 */ "かささぎが天の川に渡したという橋（宮中の階段）に降りた霜が真っ白なのを見ると、夜もすっかり更けたのだなあ。",
+  /* 7 */ "大空をはるかに仰ぐと月が出ている。あれは故郷の春日にある三笠山に出ていたのと同じ月なのだなあ。",
+  /* 8 */ "私の庵は都の東南にあって、このように心静かに住んでいる。それなのに世の人は、私が世をつらく思って宇治山にこもったと言っているそうだ。",
+  /* 9 */ "桜の花の色はむなしく色あせてしまった。長雨が降るあいだ、私が物思いにふけっているうちに（私の美しさも衰えてしまった）。",
+  /* 10 */ "これがあの、都から出て行く人も帰る人も、知る人も知らない人も、別れてはまた逢うという逢坂の関なのだなあ。",
+  /* 11 */ "大海原の多くの島々をめざして漕ぎ出していったと、都の人に伝えておくれ、漁師の釣り舟よ。",
+  /* 12 */ "空を吹く風よ、雲の中の通り道を吹き閉ざしておくれ。天女のような舞姫たちの姿を、もうしばらくここにとどめておきたいから。",
+  /* 13 */ "筑波山の峰から流れ落ちる男女川がやがて深い淵となるように、私の恋心も積もり積もって深くなってしまった。",
+  /* 14 */ "陸奥のしのぶもじずりの乱れ模様のように、私の心は乱れはじめた。だれのせいでしょう、私のせいではないのに（あなたのせいです）。",
+  /* 15 */ "あなたにあげようと、春の野に出て若菜を摘んでいる私の袖に、雪が降りかかっている。",
+  /* 16 */ "お別れして因幡の国へ行きますが、因幡山の峰に生える松のように、あなたが待っていると聞いたなら、すぐにでも帰ってきましょう。",
+  /* 17 */ "不思議なことが多かった神代にも聞いたことがない。竜田川が、紅葉で水を鮮やかな紅色にくくり染めにしているとは。",
+  /* 18 */ "住の江の岸に寄る波のように、夜の夢の中の通い路でさえ、どうしてあなたは人目を避けて会いに来てくれないのでしょう。",
+  /* 19 */ "難波潟に生える葦の、短い節と節の間ほどのわずかな時間も、あなたに逢わずにこの世を過ごせと言うのですか。",
+  /* 20 */ "これほど思い悩んでいるのだから、今はもう同じこと。難波の澪標（みおつくし）のように、身を尽くしても（命をかけても）あなたに逢いたい。",
+  /* 21 */ "「すぐに行きます」とあなたが言ったばかりに、九月の長い夜を待ち続け、明け方の月が出るまで待ってしまったことだ。",
+  /* 22 */ "吹くとすぐに秋の草木がしおれてしまうので、なるほど山から吹く風を「嵐（荒らし）」と言うのだろう。",
+  /* 23 */ "月を見ると、さまざまに物事が悲しく思われる。私ひとりのためにやって来た秋ではないのだけれど。",
+  /* 24 */ "今度の旅は急なことで、神に捧げる幣も用意できなかった。手向山の紅葉を幣として、神様のお心のままにお受け取りください。",
+  /* 25 */ "「逢坂山のさねかずら」が「逢って寝る」という名を持つのなら、そのつるをたぐるように、人に知られずにあなたのもとへ行く方法があればいいのに。",
+  /* 26 */ "小倉山の峰の紅葉よ、もし心があるならば、もう一度天皇がおいでになるまで、散らずに待っていておくれ。",
+  /* 27 */ "みかの原を分けて湧き流れるいずみ川。その「いつ」ではないが、いつ見たというわけでもないのに、どうしてこんなにあの人が恋しいのだろう。",
+  /* 28 */ "山里はいつも寂しいが、冬はとりわけ寂しさがまさることだ。訪れる人も途絶え、草も枯れてしまうと思うと。",
+  /* 29 */ "当て推量で、折るなら折ってみようか。真っ白な初霜が降りて、どれが白菊の花か見分けがつかなくなっているのを。",
+  /* 30 */ "有明の月がそっけなく見えた、あの冷たい別れの時から、私には夜明け前ほどつらいものはない。",
+  /* 31 */ "夜がほのぼのと明けるころ、有明の月の光かと思うほどに、吉野の里に白雪が降り積もっている。",
+  /* 32 */ "山の中の川に風が掛けたしがらみ（柵）とは、流れきれずにたまっている紅葉だったのだなあ。",
+  /* 33 */ "日の光がのどかに降りそそぐ春の日に、どうして落ち着いた心もなく、桜の花は散っていくのだろう。",
+  /* 34 */ "年老いた私は、だれを親しい友にすればよいのだろう。長生きの高砂の松でさえ、昔からの友ではないのに。",
+  /* 35 */ "人の心は、さあどうだか分からない。けれども昔なじみのこの里では、梅の花だけが昔と同じ香りでにおっている。",
+  /* 36 */ "夏の夜は短くて、まだ宵のうちだと思っているうちに明けてしまった。月は雲のどこに宿をとっているのだろう。",
+  /* 37 */ "白露に風がしきりに吹きつける秋の野は、糸でつなぎとめていない玉（真珠）が散り乱れているようだ。",
+  /* 38 */ "忘れられる私の身のことは何とも思わない。ただ、神に愛を誓ったあなたの命が、その罰で失われるのではないかと惜しまれる。",
+  /* 39 */ "浅茅が生える小野の篠原の「しの」ではないが、忍んでも忍びきれずに、どうしてこんなにあなたが恋しいのだろう。",
+  /* 40 */ "隠していたのに、顔色に出てしまったよ、私の恋は。「何か物思いをしているのですか」と人が尋ねるほどに。",
+  /* 41 */ "恋をしているという私のうわさが、もう立ってしまった。人に知られないように、ひそかに思いはじめたばかりなのに。",
+  /* 42 */ "約束しましたよね。互いに涙でぬれた袖をしぼりながら、末の松山を波が越すことがないように、心変わりはしないと。",
+  /* 43 */ "あなたと結ばれた後の、この恋しく切ない気持ちに比べれば、以前の物思いなど何もしていないのと同じだった。",
+  /* 44 */ "もし逢うことがまったくなかったなら、かえって、あの人のつれなさも自分の身のつらさも、恨むことはなかっただろうに。",
+  /* 45 */ "私をかわいそうだと言ってくれそうな人は思い浮かばず、このまま私はむなしく死んでしまうのだろうなあ。",
+  /* 46 */ "由良の瀬戸を渡る船頭が櫂をなくして漂うように、この恋の行方もどうなるのか分からないことだ。",
+  /* 47 */ "つる草が幾重にも生い茂った寂しいこの家に、人はだれも訪ねてこないが、秋だけはやって来たのだなあ。",
+  /* 48 */ "風が激しくて、岩に打ちつける波が自分だけ砕け散るように、つれない人を思って、私だけが心も砕けるほど思い悩むこのごろだ。",
+  /* 49 */ "宮中の門を守る衛士のたく火が、夜は燃えて昼は消えているように、私も夜は恋に燃え、昼は消え入るほど思い悩んでいる。",
+  /* 50 */ "あなたに逢うためなら惜しくないと思っていた命でさえ、逢えた今では、長くあってほしいと思うようになった。",
+  /* 51 */ "こんなにもあなたを思っていると言うことさえできない。伊吹山のさしも草のように燃えている私の思いを、あなたは知らないでしょう。",
+  /* 52 */ "夜が明ければまた日が暮れて、あなたに逢えると分かってはいても、やはり恨めしい夜明けだなあ。",
+  /* 53 */ "嘆きながらひとりで寝る夜が明けるまでの間が、どれほど長いものか、あなたは知っていますか（知らないでしょう）。",
+  /* 54 */ "「いつまでも忘れない」というあなたの言葉が、将来まで変わらないのは難しいだろうから、幸せな今日を最後に命が終わればいいのに。",
+  /* 55 */ "滝の流れる音は、絶えてから長い年月がたったけれど、その名声だけは流れ伝わって、今も聞こえてくることだ。",
+  /* 56 */ "私はもうすぐ死んでしまうでしょう。あの世への思い出に、せめてもう一度だけあなたに逢いたいのです。",
+  /* 57 */ "久しぶりにめぐり逢って、見たのがその人かどうか分からないうちに、雲に隠れた夜中の月のように、あなたは帰ってしまった。",
+  /* 58 */ "有馬山から猪名の笹原に風が吹くと、笹がそよそよと音を立てる。そうですよ、どうしてあなたを忘れたりするものですか。",
+  /* 59 */ "来ないと分かっていたら、ためらわずに寝てしまえばよかった。あなたを待っているうちに夜が更けて、西に傾く月を見てしまった。",
+  /* 60 */ "大江山を越え、生野を通って行く道は遠いので、まだ天の橋立を踏んだこともなければ、母からの手紙（ふみ）も見ていません。",
+  /* 61 */ "昔の奈良の都の八重桜が、今日はこの九重の宮中で、いっそう美しく咲きにおっていることだ。",
+  /* 62 */ "夜の明けないうちに鶏の鳴きまねでだまそうとしても、この逢坂の関は決して通しませんよ（あなたには逢いません）。",
+  /* 63 */ "今はただ「あなたへの思いをあきらめます」と、それだけを、人づてではなく直接お話しする方法があればいいのに。",
+  /* 64 */ "夜がほのぼのと明けるころ、宇治川の川霧がとぎれとぎれに晴れていき、その間から浅瀬の網代木が次々に現れてくる。",
+  /* 65 */ "恨み悲しんで、涙で乾く間もない袖さえ朽ちずにあるのに、恋のうわさで私の評判が朽ちてしまうのは、なんとも惜しい。",
+  /* 66 */ "私がおまえを懐かしく思うように、おまえも私を懐かしく思っておくれ、山桜よ。こんな山奥では、花のほかに私を知る者はいないのだから。",
+  /* 67 */ "春の夜の夢のようにはかない、たわむれの腕枕のために、つまらない浮き名が立つのは、なんとも惜しいことです。",
+  /* 68 */ "心ならずも、このつらい世に生きながらえたなら、きっと恋しく思い出されるだろう、この夜更けの美しい月が。",
+  /* 69 */ "嵐が吹く三室山の紅葉の葉が散って竜田川に流れていく。それは川面を彩る錦なのだった。",
+  /* 70 */ "寂しさに耐えかねて庵を出てあたりを眺めると、どこも同じように寂しい秋の夕暮れだ。",
+  /* 71 */ "夕方になると、家の前の田の稲葉にそよそよと音を立てて、葦ぶきの粗末な小屋に秋風が吹いてくる。",
+  /* 72 */ "うわさに名高い高師の浜のあだ波のような、浮気なあなたの言葉は心にかけないでおきましょう。袖が涙でぬれては困りますから。",
+  /* 73 */ "遠くの山の峰に桜が咲いた。人里近い山の霞よ、どうか立たないでおくれ（桜が見えなくなるから）。",
+  /* 74 */ "つれないあの人が私になびくよう初瀬の観音に祈ったのに。初瀬の山おろしの風よ、ますます激しく（つれなく）なれとは祈らなかったのに。",
+  /* 75 */ "「させも草（頼みにせよ）」というあなたの約束の言葉を、命のように頼りにしてきたのに、ああ、今年の秋もむなしく過ぎていくようだ。",
+  /* 76 */ "大海原に船を漕ぎ出して見わたすと、雲と見分けがつかないほど、沖の白波が立っている。",
+  /* 77 */ "川の瀬の流れが速いので、岩にせき止められた急流が二つに分かれてもまた一つになるように、今は別れても、いつかきっと逢おうと思う。",
+  /* 78 */ "淡路島から通ってくる千鳥の鳴く声に、須磨の関守は幾夜目を覚ましたことだろう。",
+  /* 79 */ "秋風に吹かれてたなびく雲の切れ間から、もれ出てくる月の光の、なんと澄みきって明るいことよ。",
+  /* 80 */ "末長く変わらないというあなたの心も分からず、寝乱れた黒髪のように、今朝の私の心は乱れて物思いにふけっている。",
+  /* 81 */ "ほととぎすが鳴いた方を眺めると、そこにはほととぎすの姿はなく、ただ有明の月だけが残っている。",
+  /* 82 */ "つれない人を思い嘆いても、それでも命はつながっているのに、つらさに耐えきれずにこぼれ落ちるのは涙だったのだなあ。",
+  /* 83 */ "世の中には逃れる道はないのだなあ。思いつめて入ったこの山の奥でも、鹿が悲しげに鳴いている。",
+  /* 84 */ "生きながらえたら、つらい今のことも懐かしく思い出されるのだろうか。つらいと思っていた昔が、今は恋しく思われるのだから。",
+  /* 85 */ "一晩中あの人を思って過ごしているこのごろは、夜もなかなか明けず、寝室の戸のすき間までもがつれなく思える。",
+  /* 86 */ "嘆けと言って、月が私に物思いをさせるのだろうか。いや、そうではないのに、月のせいにするかのようにこぼれ落ちる私の涙だ。",
+  /* 87 */ "にわか雨が通り過ぎ、その露もまだ乾いていない杉や檜の葉のあたりに、霧が立ちのぼっている秋の夕暮れだ。",
+  /* 88 */ "難波の入り江の葦の刈り根の一節（ひとよ）のような、短い一夜の仮寝のために、この身を尽くして恋し続けなければならないのでしょうか。",
+  /* 89 */ "私の命よ、絶えるのなら絶えてしまえ。このまま生きながらえると、恋を忍ぶ心が弱って、人に知られてしまうから。",
+  /* 90 */ "あなたに見せたいものです。雄島の漁師の袖でさえ、ぬれにぬれても色は変わらないのに、涙にぬれた私の袖は色まで変わってしまいました。",
+  /* 91 */ "こおろぎが鳴く、霜の降りる寒い夜に、むしろの上に自分の衣の片袖だけを敷いて、ひとり寂しく寝るのだろうか。",
+  /* 92 */ "私の袖は、引き潮の時にも見えない沖の石のように、人は知らないだろうが、涙で乾く間もないのです。",
+  /* 93 */ "世の中はいつまでも変わらないでほしいものだ。渚を漕いでいく漁師の小舟を綱で引いていく様子が、しみじみと心にしみる。",
+  /* 94 */ "吉野の山の秋風が吹き、夜も更けて、古い都のあったこの里は寒々として、衣を打つ砧の音が聞こえてくる。",
+  /* 95 */ "身のほどもわきまえないことだが、このつらい世の人々を、仏の教えでおおい守ろう。比叡山に住みはじめた私の墨染めの袖で。",
+  /* 96 */ "嵐が誘って散らす桜の花が庭に雪のように降っているが、古りゆく（年老いていく）のは花ではなく、私自身なのだなあ。",
+  /* 97 */ "いくら待っても来ない人を待つ私は、松帆の浦の夕なぎのころに焼く藻塩のように、身も焦がれるほど恋しく思っている。",
+  /* 98 */ "風がそよそよと楢の葉に吹く、ならの小川の夕暮れは、もう秋のようだが、みそぎをしていることが、まだ夏であるしるしだなあ。",
+  /* 99 */ "人がいとしく思えることもあれば、恨めしく思えることもある。この世をつまらないと思い、あれこれと物思いをする私には。",
+  /* 100 */ "宮中の古びた軒端に生えているしのぶ草を見るにつけても、しのんでもしのびきれないほど、栄えていた昔の御代が懐かしい。",
+];
+
+</script>
+<script>
+/* =========================================================
+   百人一首 二十日修行（v2）
+   ・20日間のカリキュラム（1〜14日目で100首、15〜20日目で仕上げとテスト）
+   ・間隔反復：札ごとに「段階（box）」を持ち、正解するたびに復習の間隔をのばす
+   ・テスト効果：自己申告ではなく、選択式クイズで正誤と解答時間をはかる
+   ・交互練習：選択肢に、出だしが似た札をわざと混ぜる
+   ・連続再学習：まちがえた札は、その日のうちに正解するまでくり返す
+   ========================================================= */
+(() => {
+  "use strict";
+
+  const STORE_KEY = "hyakunin-20days-v1";   // v1（hyakunin-dojo-v1）とは別の名前で保存
+  const TOTAL_DAYS = 20;
+  const FAST_MS = 3000;                     // これより速く正解したら「すらすら」
+  const INTERVAL = [0, 1, 3, 7, 14, 30];    // 段階ごとの次の復習までの日数
+  const BOX_NAME = ["未習", "覚えたて", "なじみ中", "定着中", "定着", "完全定着"];
+  const PASS_RATE = 0.95, PASS_RT = 3000;   // 卒業テストの合格基準
+  const KANSUJI = ["", "一", "二", "三", "四", "五", "六"];
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  /* ---------------------------------------------------------
+     データ
+     --------------------------------------------------------- */
+  function parseRuby(src) {
+    const out = [], re = /\{([^|}]+)\|([^}]+)\}|([^{]+)/g;
+    let m;
+    while ((m = re.exec(src))) out.push(m[3] ? { b: m[3] } : { b: m[1], r: m[2] });
+    return out;
+  }
+  const readingOf = (segs) => segs.map((s) => s.r || s.b).join("");
+  const poems = POEMS.map((p) => {
+    const kami = p.kami.split(" ").map(parseRuby);
+    const shimo = p.shimo.split(" ").map(parseRuby);
+    return { no: p.no, author: parseRuby(p.author), kami, shimo, tori: p.tori,
+      kamiYomi: kami.map(readingOf), shimoYomi: shimo.map(readingOf) };
+  });
+  poems.forEach((p) => { p.read = p.kamiYomi.join(""); p.head = p.read[0]; });
+  poems.forEach((p) => {
+    for (let n = 1; n <= p.read.length; n++) {
+      const pre = p.read.slice(0, n);
+      if (poems.every((o) => o === p || !o.read.startsWith(pre))) { p.kimari = pre; break; }
+    }
+  });
+  const byNo = (no) => poems[no - 1];
+  const kimariLabel = (p) => `${KANSUJI[p.kimari.length]}字決まり`;
+
+  /* ---------------------------------------------------------
+     カリキュラム
+     --------------------------------------------------------- */
+  const HEAD_ORDER = "むすめふさほせうつしもゆいちひきはやよかみたこおわなあ";
+  // [その日の頭の音, （「あ」だけ）2文字目の音]
+  const LEARN = [null, ["むすめふさほせ"], ["うつしも"], ["ゆいち"], ["ひき"], ["はや"], ["よか"], ["み"],
+    ["た"], ["こ"], ["お"], ["わ"], ["な"], ["あ", "きけさしい"], ["あ", "まらりわ"]];
+  const TIPS = [null,
+    "決まり字が1文字だけの7枚です。「むすめふさほせ」と唱えて覚えるのが定番です。",
+    "う・つ・し・も は、同じ音で始まる札が2枚ずつ。2文字目で見分けます。",
+    "ゆ（2枚）・い（3枚）・ち（3枚）。「いま」「ちぎり」は3文字目より先まで聞かないと決まりません。",
+    "ひ（3枚）・き（3枚）。「きみがため」の2枚は6文字目まで同じ。今日いちばんの難所です。",
+    "は・や は4枚ずつ。「はな」「はる」「やま」は3文字目で決まります。",
+    "よ・か は4枚ずつ。「よのなか」の2枚は5文字目まで同じです。",
+    "み（5枚）。「みか」の2枚に注意。今日は1週目のふり返りもあります。",
+    "た（6枚）。6枚とも2文字目で決まるので、じつは見分けやすいグループです。",
+    "こ（6枚）。「こころ」の2枚は4文字目で決まります。",
+    "お（7枚）。「逢ふ（おう）」「おほ（おお）」など、昔の仮名づかいの読みに注意しましょう。",
+    "わ（7枚）。「わたのはら」の2枚は6文字目まで同じです。",
+    "な（8枚）。「なに」「なげ」「なが」でさらに分かれます。",
+    "大山札「あ」16枚の前半です。「あさぼらけ」の2枚は6文字目で決まります。",
+    "大山札「あ」の後半。あま・あら・あり・あわ が2枚ずつ。これで100首そろいます！",
+  ];
+  const SPECIAL = { 15: "仕上げ①", 16: "仕上げ②", 17: "仕上げ③", 18: "模擬テスト", 19: "弱点集中", 20: "卒業テスト" };
+  const SHORT = { 13: "あ①", 14: "あ②", 15: "仕上", 16: "仕上", 17: "仕上", 18: "模試", 19: "弱点", 20: "卒業" };
+
+  function dayCards(d) {
+    const plan = LEARN[d];
+    if (!plan) return [];
+    const [heads, sub] = plan;
+    return poems
+      .filter((p) => heads.includes(p.head) && (!sub || sub.includes(p.read[1])))
+      .sort((a, b) => HEAD_ORDER.indexOf(a.head) - HEAD_ORDER.indexOf(b.head) || a.kimari.localeCompare(b.kimari, "ja"))
+      .map((p) => p.no);
+  }
+  function dayKind(d) {
+    if (d <= 14) return "learn";
+    if (d <= 17) return "polish";
+    if (d === 18) return "mock";
+    if (d === 19) return "weak";
+    if (d === 20) return "final";
+    return "keep";
+  }
+  function dayTheme(d) {
+    if (d <= 14) {
+      if (d === 13) return "「あ」その1";
+      if (d === 14) return "「あ」その2";
+      if (d === 1) return "一字決まり（むすめふさほせ）";
+      return LEARN[d][0].split("").map((h) => `「${h}」`).join("");
+    }
+    return SPECIAL[d] || "毎日の復習";
+  }
+  const dayShort = (d) => SHORT[d] || (LEARN[d] ? LEARN[d][0].slice(0, 4) : "");
+
+  /* ---------------------------------------------------------
+     保存
+     --------------------------------------------------------- */
+  const fresh = () => ({
+    v: 1, started: null, day: 1, completed: {}, lastStudy: null, keepDone: null,
+    cards: {}, tests: {}, log: {}, bedtime: {}, answered: { day: 0, nos: [] },
+    passed: null, lastRetake: null,
+    settings: { autoRead: true, rate: "normal", dakuten: false },
+  });
+  let S = fresh();
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        S = { ...fresh(), ...d, settings: { ...fresh().settings, ...(d.settings || {}) } };
+      }
+    } catch (e) { /* 読めなくても動かす */ }
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+    catch (e) { toast("記録を保存できませんでした"); }
+  }
+  function card(no) {
+    return S.cards[no] || (S.cards[no] = { box: 0, due: 0, intro: 0, seen: 0, pA: 0, pB: 0, n: 0, ok: 0, rt: 0, rtN: 0, lapse: 0, memo: "" });
+  }
+  const avgRt = (c) => (c.rtN ? c.rt / c.rtN : 0);
+
+  /* ---------------------------------------------------------
+     日付
+     --------------------------------------------------------- */
+  const pad = (n) => String(n).padStart(2, "0");
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  const dayDiff = (a, b) => Math.round((Date.parse(b + "T00:00:00") - Date.parse(a + "T00:00:00")) / 86400000);
+  const jpDate = (s) => { const [y, m, d] = s.split("-").map(Number); return `${y}年${m}月${d}日`; };
+
+  // 今日取り組む「何日目」。卒業後はカレンダーの日数で進む
+  function curDay() {
+    if (S.completed[20]) return 20 + Math.max(1, dayDiff(S.completed[20], todayStr()));
+    return S.day;
+  }
+  // 今日の分はもう終わったか（1日に進めるのは1日分だけ）
+  function doneToday() {
+    const t = todayStr();
+    if (S.completed[20]) return S.completed[20] === t || S.keepDone === t;
+    return S.completed[S.day - 1] === t;
+  }
+
+  /* ---------------------------------------------------------
+     今日のミッション
+     --------------------------------------------------------- */
+  function answeredToday(d) {
+    if (S.answered.day !== d) S.answered = { day: d, nos: [] };
+    return S.answered.nos;
+  }
+  function weakest(n, exclude) {
+    const ex = new Set(exclude);
+    return poems.map((p) => p.no)
+      .filter((no) => card(no).box > 0 && !ex.has(no))
+      .map((no) => {
+        const c = card(no);
+        return { no, s: (5 - c.box) * 3 + c.lapse * 2 + (avgRt(c) > FAST_MS ? 2 : 0) + Math.random() };
+      })
+      .sort((a, b) => b.s - a.s).slice(0, n).map((x) => x.no);
+  }
+
+  function mission(d) {
+    const kind = dayKind(d);
+    const m = { d, kind, reviews: [], extras: [], news: [], test: false };
+    if (kind === "mock" || kind === "final") { m.test = true; return m; }
+    const today = new Set(dayCards(d));
+    const gap = S.lastStudy && kind !== "keep" ? dayDiff(S.lastStudy, todayStr()) : 0;
+    const ahead = gap >= 3 ? 2 : 0;   // しばらく休んだあとは、近いうちに来る復習も前倒し
+    const done = answeredToday(d);
+    m.reviews = poems.map((p) => p.no).filter((no) => {
+      const c = card(no);
+      return c.box > 0 && c.due <= d + ahead && !today.has(no) && !done.includes(no);
+    });
+    const ex = [...m.reviews, ...done];
+    if (d === 7) m.extras = weakest(Math.max(0, 12 - done.length), ex);
+    if (kind === "polish") m.extras = weakest(Math.max(0, 20 - done.length), ex);
+    if (kind === "weak") {
+      const t = S.tests[18];
+      const miss = t ? [...t.missed, ...t.slow].filter((no) => !ex.includes(no)) : [];
+      m.extras = [...new Set(miss)];
+      m.extras.push(...weakest(Math.max(0, 25 - m.extras.length - done.length), [...ex, ...m.extras]));
+    }
+    m.news = [...today].filter((no) => { const c = card(no); return !(c.pA === d && c.pB === d); });
+    return m;
+  }
+  const missionSize = (m) => (m.test ? 100 : m.reviews.length + m.extras.length + m.news.length);
+  const estMinutes = (m) => (m.test ? 10 : Math.max(1, Math.round(((m.reviews.length + m.extras.length) * 10 + m.news.length * 75) / 60)));
+
+  /* ---------------------------------------------------------
+     読み上げ
+     --------------------------------------------------------- */
+  const tts = {
+    synth: window.speechSynthesis || null, voice: null,
+    get ok() { return !!(this.synth && this.voice); },
+    init() {
+      if (!this.synth) return this.updateUI();
+      const pick = () => {
+        const vs = this.synth.getVoices().filter((v) => /^ja(-|_|$)/i.test(v.lang));
+        const prefer = ["Kyoko", "O-ren", "Otoya", "Hattori", "Google 日本語", "Microsoft Nanami", "Haruka"];
+        this.voice = prefer.map((n) => vs.find((v) => v.name.includes(n))).find(Boolean) || vs[0] || null;
+        this.updateUI();
+      };
+      pick();
+      this.synth.addEventListener?.("voiceschanged", pick);
+      setTimeout(pick, 800);
+    },
+    updateUI() {
+      $$(".tts-only").forEach((el) => el.classList.toggle("hidden", !this.ok));
+      $(".tts-missing").classList.toggle("hidden", this.ok);
+    },
+    speak(phrases) {
+      if (!this.ok) return;
+      this.stop();
+      const u = new SpeechSynthesisUtterance(phrases.join("、　"));
+      u.voice = this.voice; u.lang = this.voice.lang;
+      u.rate = { slow: 0.7, normal: 0.88, fast: 1.1 }[S.settings.rate] || 0.88;
+      this.synth.speak(u);
+    },
+    stop() { if (this.synth) this.synth.cancel(); },
+    unlock() {
+      if (this.unlocked || !this.synth) return;
+      this.unlocked = true;
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      this.synth.speak(u);
+    },
+  };
+  ["touchend", "click", "keydown"].forEach((ev) =>
+    document.addEventListener(ev, () => tts.unlock(), { once: true, capture: true }));
+
+  /* ---------------------------------------------------------
+     札の描画
+     --------------------------------------------------------- */
+  function rubyHTML(segs, hl = 0) {
+    let pos = 0, html = "";
+    for (const s of segs) {
+      const yomi = s.r || s.b, start = pos, end = pos + yomi.length;
+      pos = end;
+      const inK = Math.max(0, Math.min(end, hl) - start);
+      if (s.r) {
+        let rt;
+        if (inK === 0) rt = esc(s.r);
+        else if (inK >= s.r.length) rt = `<span class="kim">${esc(s.r)}</span>`;
+        else rt = `<span class="kim">${esc(s.r.slice(0, inK))}</span>${esc(s.r.slice(inK))}`;
+        const kb = inK >= s.r.length ? s.b.length : Math.ceil((inK / s.r.length) * s.b.length);
+        const base = kb > 0 ? `<span class="kim">${esc(s.b.slice(0, kb))}</span>${esc(s.b.slice(kb))}` : esc(s.b);
+        html += `<ruby>${base}<rt>${rt}</rt></ruby>`;
+      } else {
+        html += inK > 0 ? `<span class="kim">${esc(s.b.slice(0, inK))}</span>${esc(s.b.slice(inK))}` : esc(s.b);
+      }
+    }
+    return html;
+  }
+
+  // 読み札。full=true で下の句と作者も表示
+  function yomiHTML(p, full) {
+    let remain = p.kimari.length;
+    const kami = p.kami.map((segs, i) => {
+      const h = rubyHTML(segs, remain);
+      remain = Math.max(0, remain - p.kamiYomi[i].length);
+      return `<span class="ku kami k${i + 1}">${h}</span>`;
+    }).join("");
+    const rest = full
+      ? `<div class="shimo-wrap">${p.shimo.map((s, i) => `<span class="ku shimo s${i + 1}">${rubyHTML(s)}</span>`).join("")}</div>
+         <span class="author">${rubyHTML(p.author)}</span>`
+      : "";
+    return `<div class="yomifuda revealed${full ? "" : " kami-only"}">
+      <div class="yf-head"><span class="yf-no">第<b>${p.no}</b>番</span></div>
+      <div class="yf-body">${kami}${rest}</div></div>`;
+  }
+
+  function toriLines(p) {
+    let t = p.tori.replace(/ /g, "");
+    if (!S.settings.dakuten) t = t.normalize("NFD").replace(/[\u3099\u309A]/g, "").normalize("NFC");
+    const n = t.length, a = Math.ceil(n / 3), b = Math.ceil((n - a) / 2);
+    return [t.slice(0, a), t.slice(a, a + b), t.slice(a + b)];
+  }
+  const tcardHTML = (p) => `<div class="tcard">${toriLines(p).map((l) => `<span class="tl">${esc(l)}</span>`).join("")}</div>`;
+
+  function sameHeadChips(p) {
+    const others = poems.filter((q) => q.head === p.head && q.no !== p.no);
+    if (!others.length) return `<span class="muted">なし（「${esc(p.head)}」で始まる札はこの1枚だけ）</span>`;
+    return others.map((q) => `<span class="chip${card(q.no).box > 0 ? " known" : ""}">${esc(q.kimari)}</span>`).join("");
+  }
+
+  // 覚えるとき・まちがえたときに出す、札の全情報
+  function studyHTML(p, { memo = true } = {}) {
+    const c = card(p.no);
+    return `<div class="study">
+      <div class="study-cards">${yomiHTML(p, true)}<div class="study-tori">${tcardHTML(p)}<p class="cap">取り札</p></div></div>
+      <div class="study-info">
+        <p class="ii-kimari">決まり字<b>${esc(p.kimari)}</b><span>${kimariLabel(p)}</span></p>
+        <div class="ii-row"><span class="ii-label">同じ音で始まる札</span><div class="chips">${sameHeadChips(p)}</div></div>
+        <div class="ii-row"><span class="ii-label">意味</span><p class="ii-imi">${esc(IMI[p.no] || "")}</p></div>
+        ${memo ? `<label class="ii-row ii-memo"><span class="ii-label">自分の覚え方メモ</span>
+          <textarea data-memo="${p.no}" rows="2" placeholder="例：むらさめ → きり（霧）が立つ">${esc(c.memo)}</textarea></label>`
+          : c.memo ? `<div class="ii-row"><span class="ii-label">自分のメモ</span><p class="ii-imi">${esc(c.memo)}</p></div>` : ""}
+      </div></div>`;
+  }
+  function bindMemo(root) {
+    $$("textarea[data-memo]", root).forEach((ta) => ta.addEventListener("input", () => {
+      card(+ta.dataset.memo).memo = ta.value;
+      save();
+    }));
+  }
+
+  /* ---------------------------------------------------------
+     画面
+     --------------------------------------------------------- */
+  let current = "home";
+  function show(name) {
+    current = name;
+    $$(".screen").forEach((s) => s.classList.toggle("active", s.id === `screen-${name}`));
+    document.activeElement?.blur?.();
+    if (name !== "session") tts.stop();
+    if (name === "home") renderHome();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------------------------------------------------
+     ホーム
+     --------------------------------------------------------- */
+  let homeAction = null, homeKeys = {};
+  function renderHome() {
+    const d = curDay(), kind = dayKind(d);
+    homeKeys = {};
+    let html = "";
+    if (doneToday()) {
+      const keepMode = S.completed[20] && S.completed[20] !== todayStr();
+      const prev = S.completed[20] ? 20 : d - 1;
+      html += `<div class="m-head"><span class="m-day${keepMode ? " word" : ""}">${keepMode ? "卒業後" : `${prev}<small>日目</small>`}</span>
+        <span class="m-theme">${keepMode ? "今日の復習" : esc(dayTheme(prev))}</span></div>
+        <p class="m-done">🎉 今日の${keepMode ? "復習" : "修行"}は完了です</p>`;
+      if (!S.completed[20] && d <= TOTAL_DAYS) {
+        html += `<p class="m-next">明日は <b>${d}日目</b>：${esc(dayTheme(d))}</p>`;
+      }
+      const btns = [];
+      if (!S.completed[20] && dayKind(prev) === "learn" && S.bedtime[prev] !== todayStr()) {
+        btns.push(`<button class="btn btn-reveal" data-nav data-act="bed">🌙 寝る前テスト（3分） <kbd>B</kbd></button>`);
+        homeKeys.b = () => startBedtime(prev);
+      }
+      btns.push(`<button class="btn btn-home" data-nav data-act="free">自由練習（10問） <kbd>F</kbd></button>`);
+      homeKeys.f = startFree;
+      if (S.completed[20]) btns.push(...testButtons());
+      btns.push(...certButton());
+      html += `<div class="m-btns">${btns.join("")}</div>`;
+      homeAction = null;
+    } else {
+      const m = mission(d);
+      const started = kind === "learn" && dayCards(d).some((no) => card(no).seen === d);
+      html += `<div class="m-head"><span class="m-day${kind === "keep" ? " word" : ""}">${kind === "keep" ? "卒業後" : `${d}<small>日目</small>`}</span>
+        <span class="m-theme">${esc(dayTheme(d))}</span></div>`;
+      if (m.test) {
+        html += `<ul class="m-list"><li><b>100首</b>のテスト（約10分）</li>
+          <li>上の句→取り札、取り札→決まり字 をまぜて出題</li>
+          ${kind === "final" ? `<li>合格の目安：正答率 ${PASS_RATE * 100}%以上・平均 ${PASS_RT / 1000}秒以内</li>` : `<li>結果は明日の「弱点集中」に使います</li>`}</ul>`;
+      } else {
+        html += `<ul class="m-list">
+          ${m.reviews.length ? `<li>復習 <b>${m.reviews.length}首</b></li>` : ""}
+          ${m.extras.length ? `<li>${kind === "weak" ? "弱点" : "苦手な札"} <b>${m.extras.length}首</b></li>` : ""}
+          ${m.news.length ? `<li>新しい札 <b>${m.news.length}首</b></li>` : ""}
+          ${missionSize(m) ? `<li class="muted">目安 約${estMinutes(m)}分</li>` : `<li>今日の復習はありません</li>`}
+        </ul>`;
+        if (kind === "learn" && TIPS[d]) html += `<p class="m-tip">💡 ${esc(TIPS[d])}</p>`;
+      }
+      const label = missionSize(m) ? (started ? "続きから" : kind === "keep" ? "復習をはじめる" : "今日の修行をはじめる") : "今日はおしまいにする";
+      html += `<div class="m-btns"><button class="btn btn-continue" data-nav data-act="start">${label} <kbd>Enter</kbd></button>
+        ${kind === "keep" ? testButtons().join("") : ""}${certButton().join("")}</div>`;
+      homeAction = () => startDay();
+    }
+    $("#mission").innerHTML = html;
+    $$("#mission [data-act]").forEach((b) => b.addEventListener("click", () => {
+      const a = b.dataset.act;
+      if (a === "start") startDay();
+      if (a === "bed") homeKeys.b();
+      if (a === "free") startFree();
+      if (a === "retake") startTest("retake");
+      if (a === "cert") showCert();
+    }));
+    const kb = [];
+    if (homeAction) kb.push(`<span><kbd>Enter</kbd> 修行をはじめる</span>`);
+    const names = { b: "寝る前テスト", f: "自由練習", t: "テスト", c: "修了証" };
+    Object.keys(homeKeys).forEach((k) => kb.push(`<span><kbd>${k.toUpperCase()}</kbd> ${names[k]}</span>`));
+    kb.push(`<span><kbd>L</kbd> 札の一覧</span>`, `<span><kbd>S</kbd> 設定</span>`);
+    $("#home-keybar").innerHTML = kb.join("");
+    renderCalendar();
+    renderProgress();
+  }
+  function testButtons() {
+    if (S.lastRetake === todayStr()) return [];
+    homeKeys.t = () => startTest("retake");
+    return [`<button class="btn btn-home" data-nav data-act="retake">${S.passed ? "腕だめし（100首テスト）" : "卒業テストに再挑戦"} <kbd>T</kbd></button>`];
+  }
+
+  function certButton() {
+    if (!S.passed) return [];
+    homeKeys.c = showCert;
+    return [`<button class="btn btn-home" data-nav data-act="cert">🎓 修了証 <kbd>C</kbd></button>`];
+  }
+  function showCert() {
+    $("#done-body").innerHTML = `${certHTML(S.passed)}
+      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button></div>`;
+    $("#btn-done-home").addEventListener("click", () => show("home"));
+    show("done");
+    focusNav($("#btn-done-home"), true);
+  }
+
+  function renderCalendar() {
+    const d = S.completed[20] ? 21 : S.day;
+    let html = "";
+    for (let i = 1; i <= TOTAL_DAYS; i++) {
+      const done = !!S.completed[i];
+      const now = !done && i === d;
+      html += `<div class="cal${done ? " done" : ""}${now ? " now" : ""}" title="${i}日目：${esc(dayTheme(i))}">
+        <span class="cal-n">${i}</span><span class="cal-l">${esc(dayShort(i))}</span>${done ? `<span class="cal-stamp">済</span>` : ""}</div>`;
+    }
+    $("#calendar").innerHTML = html;
+  }
+
+  function legendHTML() {
+    const cnt = [0, 0, 0, 0, 0, 0];
+    poems.forEach((p) => cnt[card(p.no).box]++);
+    return { cnt, html: BOX_NAME.map((n, i) => `<p><span class="dot b${i}"></span>${n}<b>${cnt[i]}</b></p>`).join("") };
+  }
+  function renderProgress() {
+    const { cnt, html } = legendHTML();
+    const fixed = cnt[3] + cnt[4] + cnt[5];
+    $("#ring-num").textContent = fixed;
+    $("#ring").style.setProperty("--p", fixed);
+    $("#legend").innerHTML = `<p class="legend-title">定着度</p>${html}`;
+    $("#grid100").innerHTML = poems.map((p) => {
+      const c = card(p.no);
+      return `<button class="cell b${c.box}" data-no="${p.no}" tabindex="-1" title="${p.no}番「${esc(p.kimari)}」${BOX_NAME[c.box]}">${p.no}</button>`;
+    }).join("");
+    $$("#grid100 .cell").forEach((c) => c.addEventListener("click", () => openCard(+c.dataset.no)));
+  }
+
+  /* ---------------------------------------------------------
+     セッション（学習の流れ）
+     --------------------------------------------------------- */
+  let ses = null;
+  const QUIZ_KINDS = ["rev", "relearn", "learn", "test", "free", "bed"];
+  const typeFor = (no) => (card(no).n % 2 === 0 ? "A" : "B");
+
+  function startDay() {
+    const d = curDay();
+    if (doneToday()) return;
+    const kind = dayKind(d);
+    if (kind === "mock" || kind === "final") return startTest(kind);
+    const m = mission(d);
+    if (!missionSize(m)) return finishDay(d, kind, { n: 0, ok: 0, rt: 0, rtN: 0 }, []);
+    const tasks = [];
+    shuffle([...m.reviews, ...m.extras]).forEach((no) => tasks.push({ k: "rev", no, t: typeFor(no) }));
+    if (m.news.length) {
+      const unseen = m.news.filter((no) => card(no).seen !== d);
+      if (unseen.length) {
+        tasks.push({ k: "overview", nos: dayCards(d) });
+        unseen.forEach((no) => tasks.push({ k: "intro", no }));
+      }
+      const quiz = [];
+      m.news.forEach((no) => {
+        if (card(no).pA !== d) quiz.push({ k: "learn", no, t: "A" });
+        if (card(no).pB !== d) quiz.push({ k: "learn", no, t: "B" });
+      });
+      tasks.push(...spread(shuffle(quiz)));
+    }
+    begin({ kind, d, title: `${d}日目`, tasks });
+  }
+
+  function startTest(kind) {
+    const d = curDay();
+    const tasks = shuffle(poems.map((p) => p.no)).map((no) => ({ k: "test", no, t: Math.random() < 0.5 ? "A" : "B" }));
+    const title = kind === "mock" ? "模擬テスト" : kind === "final" ? "卒業テスト" : S.passed ? "腕だめし" : "卒業テスト（再挑戦）";
+    begin({ kind, d, title, tasks, answers: [] });
+  }
+  function startBedtime(d) {
+    const tasks = [];
+    dayCards(d).forEach((no) => { tasks.push({ k: "bed", no, t: "A" }); tasks.push({ k: "bed", no, t: "B" }); });
+    begin({ kind: "bed", d, title: "寝る前テスト", tasks: spread(shuffle(tasks)) });
+  }
+  function startFree() {
+    const known = poems.map((p) => p.no).filter((no) => card(no).box > 0);
+    if (!known.length) return toast("まだ覚えた札がありません");
+    const pick = weakest(Math.min(10, known.length), []);
+    begin({ kind: "free", d: curDay(), title: "自由練習", tasks: pick.map((no) => ({ k: "free", no, t: Math.random() < 0.5 ? "A" : "B" })) });
+  }
+
+  // 同じ札が続けて出ないように並べかえる
+  function spread(list) {
+    const out = [];
+    const rest = list.slice();
+    while (rest.length) {
+      const last = out[out.length - 1];
+      let i = rest.findIndex((t) => !last || t.no !== last.no);
+      if (i < 0) i = 0;
+      out.push(rest.splice(i, 1)[0]);
+    }
+    return out;
+  }
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  function begin(s) {
+    ses = { ...s, i: 0, stats: { n: 0, ok: 0, rt: 0, rtN: 0 }, learned: [], answers: s.answers || [] };
+    show("session");
+    next();
+  }
+
+  function next() {
+    if (ses.i >= ses.tasks.length) return finishSession();
+    const t = ses.tasks[ses.i];
+    ses.view = t.k;
+    ses.locked = false;
+    tts.stop();
+    if (t.k === "overview") renderOverview(t);
+    else if (t.k === "intro") renderIntro(t);
+    else renderQuiz(t);
+    updateHeader(t);
+  }
+  function advance() { ses.i++; next(); }
+
+  function updateHeader(t) {
+    const names = { rev: "復習", relearn: "もう一度", learn: "確認クイズ", overview: "新しい札", intro: "新しい札を覚える",
+      test: ses.title, free: "自由練習", bed: "寝る前テスト" };
+    $("#session-label").textContent = ses.kind === "keep" || ses.kind === "bed" || ses.kind === "free" || t.k === "test"
+      ? names[t.k] : `${ses.title}　${names[t.k]}`;
+    $("#session-count").textContent = `${Math.min(ses.i + 1, ses.tasks.length)} / ${ses.tasks.length}`;
+    $("#sbar").style.width = `${(ses.i / ses.tasks.length) * 100}%`;
+    const kb = {
+      overview: `<span><kbd>Enter</kbd> 1首ずつ覚える</span>`,
+      intro: `<span><kbd>Enter</kbd>/<kbd>→</kbd> 次へ</span><span class="tts-only"><kbd>R</kbd> 読み上げ</span><span>メモ入力中は <kbd>Esc</kbd> で抜ける</span>`,
+      quiz: `<span><kbd>1</kbd>〜<kbd>4</kbd> 答える</span><span class="tts-only"><kbd>R</kbd> 読み上げ</span>`,
+    };
+    $("#session-keybar").innerHTML = (kb[t.k] || kb.quiz) + `<span><kbd>Esc</kbd> ホーム</span>`;
+    tts.updateUI();
+  }
+
+  /* ----- 今日の札の一覧 ----- */
+  function renderOverview(t) {
+    const d = ses.d;
+    $("#session-body").innerHTML = `<div class="overview enter">
+      <h2>今日覚える札　<small>${t.nos.length}首</small></h2>
+      <p class="ov-tip">💡 ${esc(TIPS[d] || "")}</p>
+      <ul class="ov-list">${t.nos.map((no) => {
+        const p = byNo(no);
+        return `<li><span class="ov-k">${esc(p.kimari)}</span><span class="ov-arrow">→</span>
+          <span class="ov-t">${esc(toriLines(p).join(""))}</span><span class="ov-no">${no}番</span></li>`;
+      }).join("")}</ul>
+      <p class="ov-note">左の赤い文字（決まり字）を聞いたら、右の取り札を取る。この組み合わせを覚えます。</p>
+      <button class="btn btn-continue" data-nav id="btn-ov">1首ずつ覚える <kbd>Enter</kbd></button></div>`;
+    $("#btn-ov").addEventListener("click", advance);
+  }
+
+  /* ----- 新しい札を覚える ----- */
+  function renderIntro(t) {
+    const p = byNo(t.no);
+    const idx = ses.tasks.filter((x) => x.k === "intro").indexOf(t) + 1;
+    const total = ses.tasks.filter((x) => x.k === "intro").length;
+    $("#session-body").innerHTML = `<div class="intro enter">
+      <p class="intro-count">新しい札 ${idx} / ${total}　<span class="muted">声に出して読むと、さらに覚えやすくなります</span></p>
+      ${studyHTML(p)}
+      <div class="intro-actions">
+        <button class="tts-btn tts-only" id="btn-tts">🔊 読み上げ <kbd>R</kbd></button>
+        <button class="btn btn-continue" data-nav id="btn-intro-next">覚えた、次へ <kbd>Enter</kbd></button>
+      </div></div>`;
+    bindMemo($("#session-body"));
+    $("#btn-intro-next").addEventListener("click", () => {
+      card(p.no).seen = ses.d;
+      save();
+      advance();
+    });
+    $("#btn-tts")?.addEventListener("click", () => tts.speak([...p.kamiYomi, ...p.shimoYomi]));
+    if (S.settings.autoRead) setTimeout(() => ses?.view === "intro" && tts.speak([...p.kamiYomi, ...p.shimoYomi]), 300);
+  }
+
+  /* ----- クイズ ----- */
+  function commonPrefix(a, b) { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }
+  // 正解＋まぎらわしい札3枚
+  function pickOptions(p) {
+    const score = new Map();
+    poems.forEach((q) => {
+      if (q === p) return;
+      const c = card(q.no);
+      const known = c.box > 0 || c.seen > 0;
+      score.set(q, commonPrefix(q.read, p.read) * 10 + (known ? 4 : 0) + (q.kimari.length === p.kimari.length ? 1 : 0) + Math.random() * 3);
+    });
+    const picks = [...score.keys()].sort((a, b) => score.get(b) - score.get(a)).slice(0, 3);
+    return shuffle([p, ...picks]).map((q) => q.no);
+  }
+
+  function renderQuiz(t) {
+    const p = byNo(t.no);
+    t.opts = pickOptions(p);
+    let html;
+    if (t.t === "A") {
+      html = `<div class="quiz quiz-A enter">
+        <div class="q-prompt">${yomiHTML(p, false)}<p class="q-ask">この札の<b>取り札</b>は？</p></div>
+        <div class="q-options">${t.opts.map((no, i) => `<button class="opt opt-tori" data-i="${i}"><span class="opt-key">${i + 1}</span>${tcardHTML(byNo(no))}</button>`).join("")}</div>
+      </div>`;
+    } else {
+      html = `<div class="quiz quiz-B enter">
+        <div class="q-prompt">${tcardHTML(p)}<p class="q-ask">この取り札の<b>決まり字</b>は？</p></div>
+        <div class="q-options">${t.opts.map((no, i) => `<button class="opt opt-kim" data-i="${i}"><span class="opt-key">${i + 1}</span><span class="opt-text">${esc(byNo(no).kimari)}</span></button>`).join("")}</div>
+      </div>`;
+    }
+    html += `<div class="q-timer"><div class="q-timer-fill" id="q-timer"></div></div><div class="q-feedback" id="q-feedback"></div>`;
+    $("#session-body").innerHTML = html;
+    $$(".opt").forEach((b) => b.addEventListener("click", () => answer(+b.dataset.i)));
+    requestAnimationFrame(() => {
+      ses.t0 = performance.now();
+      const bar = $("#q-timer");
+      if (bar) { bar.style.transition = "none"; bar.style.width = "100%"; void bar.offsetWidth; bar.style.transition = `width ${FAST_MS}ms linear`; bar.style.width = "0"; }
+    });
+    if (t.t === "A" && S.settings.autoRead) tts.speak(p.kamiYomi);
+  }
+
+  function answer(i) {
+    if (!ses || ses.locked || !QUIZ_KINDS.includes(ses.view)) return;
+    const t = ses.tasks[ses.i];
+    if (!t.opts || i >= t.opts.length) return;
+    ses.locked = true;
+    const rt = performance.now() - ses.t0;
+    const ok = t.opts[i] === t.no;
+    const fast = ok && rt <= FAST_MS;
+    const bar = $("#q-timer");
+    if (bar) { const w = getComputedStyle(bar).width; bar.style.transition = "none"; bar.style.width = w; }
+
+    $$(".opt").forEach((b, k) => {
+      if (t.opts[k] === t.no) b.classList.add("correct");
+      else if (k === i) b.classList.add("wrong");
+      else b.classList.add("dim");
+    });
+
+    // 記録
+    ses.stats.n++;
+    if (ok) { ses.stats.ok++; ses.stats.rt += rt; ses.stats.rtN++; }
+    const c = card(t.no);
+    if (t.k !== "free" && t.k !== "bed") {
+      c.n++;
+      if (ok) { c.ok++; c.rt += rt; c.rtN++; }
+    }
+    if (t.k === "rev") {
+      srs(c, ok, rt, ses.d);
+      answeredToday(ses.d).push(t.no);
+      if (!ok) ses.tasks.push({ k: "relearn", no: t.no, t: t.t });
+    } else if (t.k === "relearn" || t.k === "bed") {
+      if (!ok) ses.tasks.push({ ...t, opts: null });
+    } else if (t.k === "learn") {
+      if (ok) {
+        c[t.t === "A" ? "pA" : "pB"] = ses.d;
+        if (c.pA === ses.d && c.pB === ses.d) {
+          c.box = Math.max(c.box, 1); c.due = ses.d + 1; c.intro = c.intro || ses.d;
+          ses.learned.push(t.no);
+        }
+      } else {
+        ses.tasks.push({ ...t, opts: null });
+      }
+    } else if (t.k === "test") {
+      ses.answers.push({ no: t.no, ok, rt });
+    }
+    save();
+
+    const fb = $("#q-feedback");
+    if (ok) {
+      fb.className = `q-feedback show ${fast ? "good" : "slow"}`;
+      fb.innerHTML = fast ? `○ ${(rt / 1000).toFixed(1)}秒` : `○ ${(rt / 1000).toFixed(1)}秒　<small>もう少し速く取れるように</small>`;
+      setTimeout(advance, fast ? 650 : 1100);
+    } else if (t.k === "test") {
+      fb.className = "q-feedback show bad";
+      fb.innerHTML = `× 正解は「${esc(byNo(t.no).kimari)}」の札`;
+      setTimeout(advance, 1300);
+    } else {
+      showAnswer(t, i);
+    }
+  }
+
+  function srs(c, ok, rt, d) {
+    if (!ok) { c.box = 1; c.lapse++; }
+    else if (rt <= FAST_MS) c.box = Math.min(5, c.box + 1);
+    else c.box = Math.max(1, c.box);
+    c.due = d + INTERVAL[c.box];
+  }
+
+  // まちがえたとき：正解の札をじっくり見せる
+  function showAnswer(t, chosen) {
+    const p = byNo(t.no), q = byNo(t.opts[chosen]);
+    ses.view = "answer";
+    $("#session-body").innerHTML = `<div class="answer enter">
+      <p class="ans-head"><span class="ans-x">×</span> 正解は <b>${p.no}番「${esc(p.kimari)}」</b>
+        <span class="muted">（選んだのは ${q.no}番「${esc(q.kimari)}」）</span></p>
+      ${studyHTML(p)}
+      <p class="ans-note">この札はあとでもう一度出題します。</p>
+      <div class="intro-actions"><button class="btn btn-continue" data-nav id="btn-ans-next">次へ <kbd>Enter</kbd></button></div></div>`;
+    bindMemo($("#session-body"));
+    $("#btn-ans-next").addEventListener("click", advance);
+    $("#session-keybar").innerHTML = `<span><kbd>Enter</kbd>/<kbd>Space</kbd> 次へ</span><span><kbd>Esc</kbd> ホーム</span>`;
+  }
+
+  /* ---------------------------------------------------------
+     終わったとき
+     --------------------------------------------------------- */
+  function finishSession() {
+    const s = ses;
+    ses = null;
+    if (s.kind === "free" || s.kind === "bed") {
+      if (s.kind === "bed") { S.bedtime[s.d] = todayStr(); save(); }
+      return showSmallResult(s);
+    }
+    if (["mock", "final", "retake"].includes(s.kind)) return finishTest(s);
+    finishDay(s.d, s.kind, s.stats, s.learned);
+  }
+
+  function finishDay(d, kind, stats, learned) {
+    const t = todayStr();
+    S.lastStudy = t;
+    S.log[d] = { date: t, n: stats.n, ok: stats.ok, rt: stats.rtN ? Math.round(stats.rt / stats.rtN) : 0 };
+    if (kind === "keep") S.keepDone = t;
+    else { S.completed[d] = t; S.day = d + 1; }
+    save();
+    const rate = stats.n ? Math.round((stats.ok / stats.n) * 100) : 100;
+    const nextTheme = kind !== "keep" && d < TOTAL_DAYS ? `<p class="next-day">明日は <b>${d + 1}日目</b>：${esc(dayTheme(d + 1))}</p>` : "";
+    const msg = rate >= 95 ? "すばらしい集中力！この調子で。" : rate >= 80 ? "よくできました。まちがえた札は明日また出ます。" : "まちがえた札こそ伸びしろ。明日の復習で取り返そう。";
+    $("#done-body").innerHTML = `
+      <div class="stamp-wrap"><div class="day-stamp"><span>${kind === "keep" ? "復" : d}</span><small>${kind === "keep" ? "習" : "日目"}</small></div></div>
+      <h2 class="result-score">${kind === "keep" ? "今日の復習 完了！" : `${d}日目 修了！`}</h2>
+      ${stats.n ? `<p class="done-stats">${stats.n}問　正答率 <b>${rate}%</b>　平均 <b>${stats.rtN ? (stats.rt / stats.rtN / 1000).toFixed(1) : "-"}秒</b></p>` : ""}
+      ${learned.length ? `<p class="done-learned">今日覚えた札：${learned.map((no) => `<span class="chip known">${esc(byNo(no).kimari)}</span>`).join("")}</p>` : ""}
+      <p class="result-phrase show">${msg}</p>
+      ${nextTheme}
+      ${kind === "learn" ? `<p class="done-tip">🌙 今夜寝る前に「寝る前テスト（3分）」をすると、眠っている間に記憶が整理されて定着しやすくなります。ホーム画面から開けます。</p>` : ""}
+      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button></div>`;
+    $("#btn-done-home").addEventListener("click", () => show("home"));
+    show("done");
+    petals(rate >= 90 ? 40 : 15);
+    focusNav($("#btn-done-home"), true);
+  }
+
+  function finishTest(s) {
+    const t = todayStr();
+    const ans = s.answers;
+    ans.forEach((a) => srs(card(a.no), a.ok, a.rt, s.d));
+    const n = ans.length, ok = ans.filter((a) => a.ok).length;
+    const okRts = ans.filter((a) => a.ok).map((a) => a.rt);
+    const rt = okRts.length ? okRts.reduce((x, y) => x + y, 0) / okRts.length : 0;
+    const missed = ans.filter((a) => !a.ok).map((a) => a.no);
+    const slow = ans.filter((a) => a.ok && a.rt > FAST_MS).map((a) => a.no);
+    const rate = n ? ok / n : 0;
+    const pass = rate >= PASS_RATE && rt <= PASS_RT;
+    const rec = { date: t, n, ok, rt: Math.round(rt), missed, slow, pass };
+    S.lastStudy = t;
+    if (s.kind === "retake") {
+      S.lastRetake = t;
+      (S.tests.retakes = S.tests.retakes || []).push(rec);
+    } else {
+      S.tests[s.d] = rec;
+      S.completed[s.d] = t;
+      S.day = s.d + 1;
+    }
+    const isFinal = s.kind === "final" || (s.kind === "retake" && !S.passed);
+    if (isFinal && pass && !S.passed) S.passed = { date: t, rate, rt: Math.round(rt) };
+    save();
+
+    const pct = Math.round(rate * 100);
+    let verdict = "";
+    if (isFinal) verdict = pass ? `<p class="verdict pass">合格！</p>` : `<p class="verdict fail">あと一歩</p>`;
+    const crit = `<p class="crit">正答率 ${PASS_RATE * 100}%以上 ${rate >= PASS_RATE ? "✅" : "❌"}　平均 ${PASS_RT / 1000}秒以内 ${rt <= PASS_RT ? "✅" : "❌"}</p>`;
+    const missChips = missed.length ? `<p class="done-learned">まちがえた札：${missed.map((no) => `<button class="chip miss" data-no="${no}">${esc(byNo(no).kimari)}</button>`).join("")}</p>` : "";
+    const slowChips = slow.length ? `<p class="done-learned">時間がかかった札：${slow.slice(0, 30).map((no) => `<button class="chip slow" data-no="${no}">${esc(byNo(no).kimari)}</button>`).join("")}${slow.length > 30 ? "…" : ""}</p>` : "";
+    let after = "";
+    if (s.kind === "mock") after = `<p class="next-day">明日（19日目）は、まちがえた札と時間がかかった札を集中して練習します。</p>`;
+    if (isFinal && !pass) after = `<p class="next-day">明日から毎日の復習を続けながら、ホームの「卒業テストに再挑戦」で何度でも挑戦できます（1日1回）。</p>`;
+    const cert = isFinal && pass ? certHTML(S.passed) : "";
+
+    $("#done-body").innerHTML = `
+      <p class="result-mode">${esc(s.title)}</p>
+      <h2 class="result-score"><span class="big">${pct}</span>%<span class="result-score-tail">（${n}問中 ${ok}問 正解・平均 ${(rt / 1000).toFixed(1)}秒）</span></h2>
+      ${verdict}${isFinal || s.kind === "mock" ? crit : ""}
+      ${cert}${missChips}${slowChips}${after}
+      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button></div>`;
+    $$("#done-body .chip[data-no]").forEach((b) => b.addEventListener("click", () => openCard(+b.dataset.no)));
+    $("#btn-done-home").addEventListener("click", () => show("home"));
+    show("done");
+    if (pass) petals(80);
+    focusNav($("#btn-done-home"), true);
+  }
+
+  function certHTML(p) {
+    return `<div class="cert">
+      <p class="cert-head">修 了 証</p>
+      <p class="cert-title">百人一首　二十日修行</p>
+      <p class="cert-body">あなたは二十日間の修行をやりとげ、<br>百首すべてを決まり字で取れるようになりました。<br>ここにその努力をたたえ、これを証します。</p>
+      <p class="cert-score">正答率 ${Math.round(p.rate * 100)}%　平均 ${(p.rt / 1000).toFixed(1)}秒</p>
+      <p class="cert-date">${jpDate(p.date)}</p>
+      <div class="cert-seal">百首<br>修了</div></div>`;
+  }
+
+  function showSmallResult(s) {
+    const st = s.stats, rate = st.n ? Math.round((st.ok / st.n) * 100) : 0;
+    $("#done-body").innerHTML = `
+      <p class="result-mode">${esc(s.title)}</p>
+      <h2 class="result-score"><span class="big">${rate}</span>%<span class="result-score-tail">（${st.n}問・平均 ${st.rtN ? (st.rt / st.rtN / 1000).toFixed(1) : "-"}秒）</span></h2>
+      <p class="result-phrase show">${s.kind === "bed" ? "おつかれさま。あとはぐっすり眠りましょう 🌙" : "練習おつかれさま！"}</p>
+      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button></div>`;
+    $("#btn-done-home").addEventListener("click", () => show("home"));
+    show("done");
+    focusNav($("#btn-done-home"), true);
+  }
+
+  function petals(n) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = $(".bg-petals");
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement("i");
+      el.className = "petal";
+      const size = 9 + Math.random() * 9;
+      el.style.left = `${Math.random() * 100}vw`;
+      el.style.width = `${size}px`; el.style.height = `${size * 0.8}px`;
+      el.style.setProperty("--dx", `${(Math.random() - 0.3) * 240}px`);
+      el.style.setProperty("--rot", `${360 + Math.random() * 720}deg`);
+      el.style.animationDuration = `${3.5 + Math.random() * 3.5}s`;
+      el.style.animationDelay = `${Math.random() * 1.8}s`;
+      box.appendChild(el);
+      el.addEventListener("animationend", () => el.remove());
+    }
+  }
+
+  /* ---------------------------------------------------------
+     札の一覧・詳細
+     --------------------------------------------------------- */
+  function showList() {
+    $("#list-legend").innerHTML = legendHTML().html;
+    $("#card-list").innerHTML = poems.map((p) => {
+      const c = card(p.no);
+      return `<button class="lcard b${c.box}" data-nav data-no="${p.no}"><span class="lc-no">${p.no}</span>
+        <span class="lc-k">${esc(p.kimari)}</span>${c.memo ? `<span class="lc-memo" title="メモあり">✎</span>` : ""}</button>`;
+    }).join("");
+    $$("#card-list .lcard").forEach((b) => b.addEventListener("click", () => openCard(+b.dataset.no)));
+    show("list");
+    focusNav($("#card-list .lcard"), true);
+  }
+  let cardReturn = null;
+  function openCard(no) {
+    const p = byNo(no), c = card(no);
+    cardReturn = document.activeElement;
+    $("#card-detail").innerHTML = `
+      <div class="cd-head"><h2>${p.no}番　<span class="kim">${esc(p.kimari)}</span></h2>
+        <span class="cd-box b${c.box}">${BOX_NAME[c.box]}</span></div>
+      ${studyHTML(p)}
+      <p class="cd-stats">出題 ${c.n}回・正解 ${c.ok}回${c.rtN ? `・平均 ${(avgRt(c) / 1000).toFixed(1)}秒` : ""}${c.box ? `・次の復習 ${c.due}日目` : ""}</p>
+      <div class="modal-actions"><button class="btn btn-home" data-nav id="btn-card-close">閉じる <kbd>Esc</kbd></button></div>`;
+    bindMemo($("#card-detail"));
+    $("#btn-card-close").addEventListener("click", closeCard);
+    $("#modal-card").classList.remove("hidden");
+    focusNav($("#btn-card-close"), true);
+  }
+  function closeCard() {
+    $("#modal-card").classList.add("hidden");
+    if (current === "list") showList();
+    else if (current === "home") renderProgress();
+    cardReturn?.focus?.();
+  }
+
+  /* ---------------------------------------------------------
+     設定・バックアップ
+     --------------------------------------------------------- */
+  function openSettings() {
+    renderSettings();
+    $("#modal-settings").classList.remove("hidden");
+    focusNav($("#modal-settings [data-nav]:not(.hidden)"), true);
+  }
+  function renderSettings() {
+    $$("[data-setting]").forEach((t) => t.classList.toggle("on", !!S.settings[t.dataset.setting]));
+    $$("[data-rate]").forEach((b) => b.classList.toggle("on", b.dataset.rate === S.settings.rate));
+    $$("[data-dakuten]").forEach((b) => b.classList.toggle("on", (b.dataset.dakuten === "1") === S.settings.dakuten));
+  }
+  $$("[data-setting]").forEach((t) => t.addEventListener("click", () => { S.settings[t.dataset.setting] = !S.settings[t.dataset.setting]; save(); renderSettings(); }));
+  $$("[data-rate]").forEach((b) => b.addEventListener("click", () => { S.settings.rate = b.dataset.rate; save(); renderSettings(); tts.speak(["ちはやぶる"]); }));
+  $$("[data-dakuten]").forEach((b) => b.addEventListener("click", () => { S.settings.dakuten = b.dataset.dakuten === "1"; save(); renderSettings(); }));
+  $("#btn-settings").addEventListener("click", openSettings);
+  $("#btn-settings-close").addEventListener("click", () => $("#modal-settings").classList.add("hidden"));
+
+  $("#btn-export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ app: "hyakunin-20days", savedAt: todayStr(), data: S }, null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `hyakunin20-backup-${todayStr()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast("バックアップを書き出しました");
+  });
+  $("#btn-import").addEventListener("click", () => $("#file-import").click());
+  $("#file-import").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const obj = JSON.parse(await f.text());
+      if (obj.app !== "hyakunin-20days" || !obj.data || !obj.data.cards) throw new Error("bad");
+      confirmBox("バックアップを読み込みますか？", `${/^\d{4}-\d\d-\d\d/.test(obj.savedAt || "") ? jpDate(obj.savedAt.slice(0, 10)) + " の記録です。" : ""}今の記録は上書きされます。`, "読み込む", () => {
+        S = { ...fresh(), ...obj.data, settings: { ...fresh().settings, ...(obj.data.settings || {}) } };
+        save();
+        $("#modal-settings").classList.add("hidden");
+        route();
+        toast("バックアップを読み込みました");
+      });
+    } catch (err) { toast("このファイルは読み込めませんでした"); }
+  });
+  $("#btn-reset").addEventListener("click", () => confirmBox("本当にリセットしますか？", "20日間の記録とメモがすべて消えて、1日目に戻ります。元にはもどせません。", "リセットする", () => {
+    const keep = S.settings;
+    S = fresh(); S.settings = keep;
+    save();
+    $("#modal-settings").classList.add("hidden");
+    route();
+    toast("記録をリセットしました");
+  }));
+
+  let confirmCb = null;
+  function confirmBox(title, text, okLabel, cb) {
+    $("#confirm-title").textContent = title;
+    $("#confirm-text").textContent = text;
+    $("#btn-confirm-yes").textContent = okLabel;
+    confirmCb = cb;
+    $("#modal-confirm").classList.remove("hidden");
+    focusNav($("#btn-confirm-no"), true);
+  }
+  $("#btn-confirm-no").addEventListener("click", () => $("#modal-confirm").classList.add("hidden"));
+  $("#btn-confirm-yes").addEventListener("click", () => { $("#modal-confirm").classList.add("hidden"); const cb = confirmCb; confirmCb = null; cb?.(); });
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add("hidden"), 2400);
+  }
+
+  /* ---------------------------------------------------------
+     ホームへもどる
+     --------------------------------------------------------- */
+  function leaveSession() {
+    if (!ses) return show("home");
+    if (["mock", "final", "retake"].includes(ses.kind)) {
+      return confirmBox("テストを中断しますか？", "途中までの答えは記録されず、次は最初からになります。", "中断する", () => { ses = null; show("home"); });
+    }
+    ses = null;
+    show("home");
+  }
+
+  /* ---------------------------------------------------------
+     キーボード
+     --------------------------------------------------------- */
+  function navItems() {
+    const modal = $$(".modal:not(.hidden)").pop();
+    const root = modal || $(`#screen-${current}`);
+    return $$("[data-nav]", root).filter((el) => !el.disabled && el.offsetParent !== null);
+  }
+  function focusNav(el, kb) {
+    if (!el) return;
+    el.focus({ preventScroll: false });
+    if (kb) el.classList.add("kb-focus");
+  }
+  document.addEventListener("focusout", (e) => e.target.classList?.remove("kb-focus"));
+  document.addEventListener("mousedown", () => $$(".kb-focus").forEach((el) => el.classList.remove("kb-focus")));
+  function moveFocus(dir) {
+    const items = navItems();
+    if (!items.length) return;
+    const cur = document.activeElement;
+    if (!items.includes(cur)) return focusNav(items[0], true);
+    const r0 = cur.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+    let best = null, bestScore = Infinity;
+    for (const el of items) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+      const [main, cross] = { left: [-dx, dy], right: [dx, dy], up: [-dy, dx], down: [dy, dx] }[dir];
+      if (main <= 4) continue;
+      const sc = main + Math.abs(cross) * 2.2;
+      if (sc < bestScore) { bestScore = sc; best = el; }
+    }
+    if (best) focusNav(best, true);
+  }
+  const ARROWS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    const typing = e.target.matches?.("textarea, input");
+    if (typing) { if (k === "Escape") { e.preventDefault(); e.target.blur(); } return; }
+
+    const modal = $$(".modal:not(.hidden)").pop();
+    if (modal) {
+      if (k === "Escape") {
+        e.preventDefault();
+        if (modal.id === "modal-confirm") $("#btn-confirm-no").click();
+        else if (modal.id === "modal-card") closeCard();
+        else modal.classList.add("hidden");
+      } else if (ARROWS[k]) { e.preventDefault(); moveFocus(ARROWS[k]); }
+      return;
+    }
+
+    if (current === "session" && ses) {
+      if (k === "Escape") { e.preventDefault(); return leaveSession(); }
+      if (k === "r" || k === "R") {
+        e.preventDefault();
+        const t = ses.tasks[ses.i];
+        if (t?.no) { const p = byNo(t.no); tts.speak(ses.view === "intro" || ses.view === "answer" ? [...p.kamiYomi, ...p.shimoYomi] : p.kamiYomi); }
+        return;
+      }
+      if (QUIZ_KINDS.includes(ses.view)) {
+        if (/^[1-4]$/.test(k)) { e.preventDefault(); answer(+k - 1); }
+        return;
+      }
+      if (k === "Enter" || k === " " || (k === "ArrowRight" && ses.view === "intro")) {
+        e.preventDefault();
+        const btn = $("#btn-intro-next") || $("#btn-ov") || $("#btn-ans-next");
+        btn?.click();
+      }
+      return;
+    }
+
+    if (ARROWS[k]) { e.preventDefault(); moveFocus(ARROWS[k]); return; }
+    const focusedNav = navItems().includes(document.activeElement);
+
+    if (current === "welcome" && (k === "Enter" || k === " ") && !focusedNav) { e.preventDefault(); $("#btn-begin").click(); }
+    else if (current === "home") {
+      const lk = k.toLowerCase();
+      if ((k === "Enter" || k === " ") && !focusedNav) { e.preventDefault(); if (homeAction) homeAction(); }
+      else if (lk === "s") { e.preventDefault(); openSettings(); }
+      else if (lk === "l") { e.preventDefault(); showList(); }
+      else if (homeKeys[lk]) { e.preventDefault(); homeKeys[lk](); }
+    } else if (current === "done") {
+      if (k === "Escape" || ((k === "Enter" || k === " ") && !focusedNav)) { e.preventDefault(); show("home"); }
+    } else if (current === "list") {
+      if (k === "Escape") { e.preventDefault(); show("home"); }
+    }
+  });
+
+  /* ---------------------------------------------------------
+     ボタン
+     --------------------------------------------------------- */
+  $("#btn-begin").addEventListener("click", () => { S.started = todayStr(); save(); show("home"); });
+  $("#btn-session-home").addEventListener("click", leaveSession);
+  $("#btn-list").addEventListener("click", showList);
+  $("#btn-list-back").addEventListener("click", () => show("home"));
+
+  function route() { show(S.started ? "home" : "welcome"); }
+
+  load();
+  tts.init();
+  route();
+  // テスト用（ブラウザのコンソールから状態を見られる）
+  window.__h20 = { get state() { return S; }, get task() { return ses && ses.tasks[ses.i]; }, get view() { return ses && ses.view; }, mission: () => mission(curDay()), curDay, dayCards };
+})();
+
+</script>
+</body>
+</html>
