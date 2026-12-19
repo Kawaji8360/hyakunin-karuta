@@ -1124,6 +1124,52 @@ button.chip:hover { filter: brightness(.95); }
   .day-stamp span { font-size: 1.8rem; }
 }
 
+/* ---------- 取り札→決まり字 の答え合わせ（4首を見くらべる） ---------- */
+.compare { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head head" "prompt grid" "note note" "act act";
+  gap: .7rem 1.4rem; align-items: center; width: 100%; max-width: 1240px; }
+.compare .ans-head { grid-area: head; }
+.compare .ans-note { grid-area: note; text-align: center; }
+.compare .intro-actions { grid-area: act; }
+.compare .intro-actions .tts-btn { margin: 0; font-size: .9rem; padding: .55rem 1rem; }
+.cmp-prompt { grid-area: prompt; display: flex; flex-direction: column; align-items: center; gap: .3rem; font-size: var(--fs); }
+.cmp-prompt .tcard { --tf: calc(var(--fs) * .55); }
+.ans-o { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--matsu); color: #fff; font-weight: 700; margin-right: .2em; }
+.cmp-grid { grid-area: grid; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.cmp-card { position: relative; background: var(--paper); border: 1px solid rgba(120,90,50,.2); border-radius: 12px; box-shadow: var(--shadow);
+  padding: .55rem .9rem .6rem; min-width: 0; }
+.cmp-card.is-answer { border: 2px solid var(--matsu); background: #f4f9f1; }
+.cmp-card.is-chosen { border: 2px solid var(--beni); background: #fdf3f0; }
+.cmp-top { display: flex; align-items: center; gap: .5rem; margin-bottom: .1rem; }
+.cmp-key { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--ai); color: #fff; display: grid; place-items: center; font-size: .78rem; font-weight: 700; flex: none; }
+.is-answer .cmp-key { background: var(--matsu); }
+.is-chosen .cmp-key { background: var(--beni); }
+.cmp-kim { font-family: var(--mincho); font-weight: 700; font-size: 1.3rem; color: var(--shu); letter-spacing: .06em; }
+.cmp-no { font-size: .75rem; color: var(--ink-soft); }
+.cmp-tag { margin-left: auto; font-size: .72rem; font-weight: 700; padding: .1em .6em; border-radius: 999px; color: #fff; }
+.cmp-tag.ok { background: var(--matsu); }
+.cmp-tag.ng { background: var(--beni); }
+.cmp-kami, .cmp-shimo { margin: 0; font-family: var(--mincho); font-weight: 600; line-height: 2.05; font-size: 1.02rem; }
+.cmp-shimo { color: var(--ink); }
+.cmp-kami rt, .cmp-shimo rt { font-size: .5em; }
+.cmp-tori { margin: .15rem 0 0; font-family: var(--mincho); font-size: .88rem; color: #2f5a3e; letter-spacing: .05em; }
+.cmp-tori span { font-family: var(--maru); font-size: .68rem; color: var(--ink-soft); border: 1px solid rgba(63,107,78,.4); border-radius: 4px; padding: 0 .35em; margin-right: .5em; letter-spacing: 0; }
+.cmp-imi { margin: .3rem 0 0; font-size: .8rem; line-height: 1.55; color: var(--ink-soft); }
+@media (max-width: 900px), (orientation: portrait) and (min-width: 601px) {
+  .compare { grid-template-columns: 1fr; grid-template-areas: "head" "prompt" "grid" "note" "act"; }
+}
+@media (max-width: 600px) {
+  .cmp-grid { grid-template-columns: 1fr; gap: .5rem; }
+  .cmp-prompt .tcard { --tf: calc(var(--fs) * .5); }
+  .cmp-card { padding: .5rem .75rem; }
+  .cmp-kami, .cmp-shimo { font-size: .95rem; line-height: 1.95; }
+  .compare .intro-actions .btn { width: 100%; justify-content: center; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .cmp-prompt .tcard { --tf: calc(var(--fs) * .55); }
+  .cmp-kami, .cmp-shimo { font-size: .88rem; line-height: 1.85; }
+  .cmp-imi { display: none; }
+}
+
 </style>
 </head>
 <body class="v2">
@@ -2487,6 +2533,13 @@ const IMI = [
     save();
 
     const fb = $("#q-feedback");
+    // 取り札→決まり字 の問題は、正解でも不正解でも選択肢4首を見くらべる画面を出す（テストのときは出さない）
+    if (t.t === "B" && t.k !== "test") {
+      fb.className = `q-feedback show ${ok ? (fast ? "good" : "slow") : "bad"}`;
+      fb.innerHTML = ok ? `○ ${(rt / 1000).toFixed(1)}秒` : "×";
+      setTimeout(() => showCompare(t, i, ok, rt), ok ? 450 : 650);
+      return;
+    }
     if (ok) {
       fb.className = `q-feedback show ${fast ? "good" : "slow"}`;
       fb.innerHTML = fast ? `○ ${(rt / 1000).toFixed(1)}秒` : `○ ${(rt / 1000).toFixed(1)}秒　<small>もう少し速く取れるように</small>`;
@@ -2520,6 +2573,49 @@ const IMI = [
     bindMemo($("#session-body"));
     $("#btn-ans-next").addEventListener("click", advance);
     $("#session-keybar").innerHTML = `<span><kbd>Enter</kbd>/<kbd>Space</kbd> 次へ</span><span><kbd>Esc</kbd> ホーム</span>`;
+  }
+
+  // 取り札→決まり字 の答え合わせ：選択肢に出た4首をならべて見くらべる
+  function kamiInline(p) {
+    let remain = p.kimari.length;
+    return p.kami.map((segs, i) => {
+      const h = rubyHTML(segs, remain);
+      remain = Math.max(0, remain - p.kamiYomi[i].length);
+      return h;
+    }).join("　");
+  }
+  function showCompare(t, chosen, ok, rt) {
+    if (!ses || ses.tasks[ses.i] !== t) return;
+    ses.view = "compare";
+    const p = byNo(t.no), q = byNo(t.opts[chosen]);
+    const head = ok
+      ? `<span class="ans-o">○</span> 正解！ <b>${p.no}番「${esc(p.kimari)}」</b><span class="muted">　${(rt / 1000).toFixed(1)}秒</span>`
+      : `<span class="ans-x">×</span> 正解は <b>${p.no}番「${esc(p.kimari)}」</b><span class="muted">（選んだのは ${q.no}番「${esc(q.kimari)}」）</span>`;
+    const cards = t.opts.map((no, k) => {
+      const o = byNo(no);
+      const cls = no === t.no ? "is-answer" : k === chosen ? "is-chosen" : "";
+      const tag = no === t.no ? `<span class="cmp-tag ok">正解</span>` : k === chosen ? `<span class="cmp-tag ng">選んだ札</span>` : "";
+      return `<div class="cmp-card ${cls}">
+        <div class="cmp-top"><span class="cmp-key">${k + 1}</span><span class="cmp-kim">${esc(o.kimari)}</span>
+          <span class="cmp-no">${o.no}番</span>${tag}</div>
+        <p class="cmp-kami">${kamiInline(o)}</p>
+        <p class="cmp-shimo">${o.shimo.map((seg) => rubyHTML(seg)).join("　")}</p>
+        <p class="cmp-tori"><span>取り札</span>${esc(toriLines(o).join(" "))}</p>
+        ${no === t.no ? `<p class="cmp-imi">${esc(IMI[o.no] || "")}</p>` : ""}
+      </div>`;
+    }).join("");
+    $("#session-body").innerHTML = `<div class="compare enter">
+      <p class="ans-head">${head}</p>
+      <div class="cmp-prompt">${tcardHTML(p)}<p class="cap">出題された取り札</p></div>
+      <div class="cmp-grid">${cards}</div>
+      ${ok ? "" : `<p class="ans-note">この札はあとでもう一度出題します。</p>`}
+      <div class="intro-actions"><button class="tts-btn tts-only" id="btn-tts">🔊 正解の歌を読み上げ <kbd>R</kbd></button>
+        <button class="btn btn-continue" data-nav id="btn-ans-next">次の問題へ <kbd>Enter</kbd></button></div></div>`;
+    $("#btn-ans-next").addEventListener("click", advance);
+    $("#btn-tts")?.addEventListener("click", () => tts.speak([...p.kamiYomi, ...p.shimoYomi]));
+    $("#session-keybar").innerHTML = `<span><kbd>Enter</kbd>/<kbd>Space</kbd> 次の問題へ</span><span class="tts-only"><kbd>R</kbd> 読み上げ</span><span><kbd>Esc</kbd> ホーム</span>`;
+    tts.updateUI();
+    $("#session-body").scrollTop = 0;
   }
 
   /* ---------------------------------------------------------
@@ -2829,7 +2925,7 @@ const IMI = [
       if (k === "r" || k === "R") {
         e.preventDefault();
         const t = ses.tasks[ses.i];
-        if (t?.no) { const p = byNo(t.no); tts.speak(ses.view === "intro" || ses.view === "answer" ? [...p.kamiYomi, ...p.shimoYomi] : p.kamiYomi); }
+        if (t?.no) { const p = byNo(t.no); tts.speak(ses.view === "intro" || ses.view === "answer" || ses.view === "compare" ? [...p.kamiYomi, ...p.shimoYomi] : p.kamiYomi); }
         return;
       }
       if (QUIZ_KINDS.includes(ses.view)) {
