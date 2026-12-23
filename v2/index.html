@@ -1170,6 +1170,9 @@ button.chip:hover { filter: brightness(.95); }
   .cmp-imi { display: none; }
 }
 
+/* 次の日へ進む */
+.m-note { position: relative; z-index: 1; margin: .7rem 0 0; font-size: .8rem; color: var(--ink-soft); }
+
 </style>
 </head>
 <body class="v2">
@@ -1188,7 +1191,7 @@ button.chip:hover { filter: brightness(.95); }
         <li><b>見分ける練習</b>選択肢には、出だしが似た札をわざと混ぜます。</li>
         <li><b>意味づけ</b>歌の意味を読み、自分なりの覚え方をメモできます。</li>
       </ul>
-      <p class="note">1日に進めるのは1日分だけです。休んだ日があっても、続きから再開できます。<br>
+      <p class="note">1日に進めるのは1日分が基本です（よく覚えている日は、もう1日分だけ先に進めます）。休んだ日があっても、続きから再開できます。<br>
       iPhone・iPad では、ホーム画面に追加してから使ってください（記録が消えにくくなります）。</p>
     </div>
     <button class="btn btn-continue" data-nav id="btn-begin">1日目をはじめる <kbd>Enter</kbd></button>
@@ -2003,7 +2006,16 @@ const IMI = [
     if (S.completed[20]) return 20 + Math.max(1, dayDiff(S.completed[20], todayStr()));
     return S.day;
   }
-  // 今日の分はもう終わったか（1日に進めるのは1日分だけ）
+  // 今日、何日分を終えたか
+  function doneCountToday() {
+    const t = todayStr();
+    return Object.keys(S.completed).filter((k) => S.completed[k] === t).length;
+  }
+  // 今日の分を終えたあと、もう1日分だけ先に進めるか（1日に2日分まで）
+  function canAdvance() {
+    return !S.completed[20] && S.day <= TOTAL_DAYS && doneCountToday() === 1;
+  }
+  // 今日の分はもう終わったか
   function doneToday() {
     const t = todayStr();
     if (S.completed[20]) return S.completed[20] === t || S.keepDone === t;
@@ -2201,9 +2213,14 @@ const IMI = [
         <span class="m-theme">${keepMode ? "今日の復習" : esc(dayTheme(prev))}</span></div>
         <p class="m-done">🎉 今日の${keepMode ? "復習" : "修行"}は完了です</p>`;
       if (!S.completed[20] && d <= TOTAL_DAYS) {
-        html += `<p class="m-next">明日は <b>${d}日目</b>：${esc(dayTheme(d))}</p>`;
+        html += `<p class="m-next">${canAdvance() ? "次は" : "明日は"} <b>${d}日目</b>：${esc(dayTheme(d))}</p>`;
       }
       const btns = [];
+      if (canAdvance()) {
+        const started = dayKind(d) === "learn" && dayCards(d).some((no) => card(no).seen === d);
+        btns.push(`<button class="btn btn-continue" data-nav data-act="start">${started ? `${d}日目の続きから` : `次の日（${d}日目）へ進む`} <kbd>N</kbd></button>`);
+        homeKeys.n = () => startDay();
+      }
       if (!S.completed[20] && dayKind(prev) === "learn" && S.bedtime[prev] !== todayStr()) {
         btns.push(`<button class="btn btn-reveal" data-nav data-act="bed">🌙 寝る前テスト（3分） <kbd>B</kbd></button>`);
         homeKeys.b = () => startBedtime(prev);
@@ -2213,6 +2230,8 @@ const IMI = [
       if (S.completed[20]) btns.push(...testButtons());
       btns.push(...certButton());
       html += `<div class="m-btns">${btns.join("")}</div>`;
+      if (canAdvance()) html += `<p class="m-note">よく覚えている日は、もう1日分だけ先に進めます（1日に2日分まで）。</p>`;
+      else if (!S.completed[20] && doneCountToday() >= 2) html += `<p class="m-note">今日は2日分進みました。続きはまた明日。</p>`;
       homeAction = null;
     } else {
       const m = mission(d);
@@ -2248,7 +2267,7 @@ const IMI = [
     }));
     const kb = [];
     if (homeAction) kb.push(`<span><kbd>Enter</kbd> 修行をはじめる</span>`);
-    const names = { b: "寝る前テスト", f: "自由練習", t: "テスト", c: "修了証" };
+    const names = { n: "次の日へ", b: "寝る前テスト", f: "自由練習", t: "テスト", c: "修了証" };
     Object.keys(homeKeys).forEach((k) => kb.push(`<span><kbd>${k.toUpperCase()}</kbd> ${names[k]}</span>`));
     kb.push(`<span><kbd>L</kbd> 札の一覧</span>`, `<span><kbd>S</kbd> 設定</span>`);
     $("#home-keybar").innerHTML = kb.join("");
@@ -2313,7 +2332,7 @@ const IMI = [
 
   function startDay() {
     const d = curDay();
-    if (doneToday()) return;
+    if (doneToday() && !canAdvance()) return;
     const kind = dayKind(d);
     if (kind === "mock" || kind === "final") return startTest(kind);
     const m = mission(d);
@@ -2640,7 +2659,7 @@ const IMI = [
     else { S.completed[d] = t; S.day = d + 1; }
     save();
     const rate = stats.n ? Math.round((stats.ok / stats.n) * 100) : 100;
-    const nextTheme = kind !== "keep" && d < TOTAL_DAYS ? `<p class="next-day">明日は <b>${d + 1}日目</b>：${esc(dayTheme(d + 1))}</p>` : "";
+    const nextTheme = kind !== "keep" && d < TOTAL_DAYS ? `<p class="next-day">${canAdvance() ? "次は" : "明日は"} <b>${d + 1}日目</b>：${esc(dayTheme(d + 1))}</p>` : "";
     const msg = rate >= 95 ? "すばらしい集中力！この調子で。" : rate >= 80 ? "よくできました。まちがえた札は明日また出ます。" : "まちがえた札こそ伸びしろ。明日の復習で取り返そう。";
     $("#done-body").innerHTML = `
       <div class="stamp-wrap"><div class="day-stamp"><span>${kind === "keep" ? "復" : d}</span><small>${kind === "keep" ? "習" : "日目"}</small></div></div>
@@ -2650,11 +2669,20 @@ const IMI = [
       <p class="result-phrase show">${msg}</p>
       ${nextTheme}
       ${kind === "learn" ? `<p class="done-tip">🌙 今夜寝る前に「寝る前テスト（3分）」をすると、眠っている間に記憶が整理されて定着しやすくなります。ホーム画面から開けます。</p>` : ""}
-      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button></div>`;
-    $("#btn-done-home").addEventListener("click", () => show("home"));
+      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button>${nextDayButton()}</div>`;
+    bindDoneButtons();
     show("done");
     petals(rate >= 90 ? 40 : 15);
     focusNav($("#btn-done-home"), true);
+  }
+
+  // 結果画面の「次の日へ進む」（今日まだ1日分しか終えていないときだけ）
+  function nextDayButton() {
+    return canAdvance() ? `<button class="btn btn-home" data-nav id="btn-done-next">次の日（${S.day}日目）へ進む <kbd>N</kbd></button>` : "";
+  }
+  function bindDoneButtons() {
+    $("#btn-done-home").addEventListener("click", () => show("home"));
+    $("#btn-done-next")?.addEventListener("click", () => { show("home"); startDay(); });
   }
 
   function finishTest(s) {
@@ -2698,9 +2726,9 @@ const IMI = [
       <h2 class="result-score"><span class="big">${pct}</span>%<span class="result-score-tail">（${n}問中 ${ok}問 正解・平均 ${(rt / 1000).toFixed(1)}秒）</span></h2>
       ${verdict}${isFinal || s.kind === "mock" ? crit : ""}
       ${cert}${missChips}${slowChips}${after}
-      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button></div>`;
+      <div class="result-buttons"><button class="btn btn-continue" data-nav id="btn-done-home">ホームへ <kbd>Enter</kbd></button>${s.kind === "retake" ? "" : nextDayButton()}</div>`;
     $$("#done-body .chip[data-no]").forEach((b) => b.addEventListener("click", () => openCard(+b.dataset.no)));
-    $("#btn-done-home").addEventListener("click", () => show("home"));
+    bindDoneButtons();
     show("done");
     if (pass) petals(80);
     focusNav($("#btn-done-home"), true);
@@ -2952,6 +2980,7 @@ const IMI = [
       else if (homeKeys[lk]) { e.preventDefault(); homeKeys[lk](); }
     } else if (current === "done") {
       if (k === "Escape" || ((k === "Enter" || k === " ") && !focusedNav)) { e.preventDefault(); show("home"); }
+      else if ((k === "n" || k === "N") && $("#btn-done-next")) { e.preventDefault(); $("#btn-done-next").click(); }
     } else if (current === "list") {
       if (k === "Escape") { e.preventDefault(); show("home"); }
     }
