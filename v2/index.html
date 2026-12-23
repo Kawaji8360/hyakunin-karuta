@@ -1173,6 +1173,82 @@ button.chip:hover { filter: brightness(.95); }
 /* 次の日へ進む */
 .m-note { position: relative; z-index: 1; margin: .7rem 0 0; font-size: .8rem; color: var(--ink-soft); }
 
+/* ---------- iPhone で札の詳細が見切れないように ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.modal { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.modal-box {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-x: hidden;
+}
+.study > * { min-width: 0; }
+.study-cards { min-width: 0; max-width: 100%; }
+.cd-head {
+  position: sticky; top: -1.4rem; z-index: 3;
+  margin: -1.4rem -1.6rem .6rem; padding: 1rem 1.6rem .6rem;
+  background: var(--paper); border-bottom: 1px solid rgba(120,90,50,.12);
+}
+.cd-close {
+  margin-left: auto; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  border: 1px solid rgba(120,90,50,.3); background: #fff; font-size: 1.4rem; line-height: 1;
+  display: grid; place-items: center; color: var(--ink-soft);
+}
+.cd-actions .btn:disabled { opacity: .35; }
+.cd-pos { margin: .5rem 0 0; text-align: center; font-size: .78rem; color: var(--ink-soft); }
+
+/* ---------- 札の一覧のしぼりこみ ---------- */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .9rem; margin: 0 0 .8rem; }
+.f-toggle {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .45rem 1rem; border-radius: 999px;
+  border: 1px solid rgba(120,90,50,.3); background: var(--paper); font-size: .9rem; font-weight: 700; box-shadow: var(--shadow);
+}
+.f-toggle.on { background: var(--matsu); border-color: var(--matsu); color: #fff; }
+.f-check { width: 1.15em; height: 1.15em; border-radius: 4px; border: 1.5px solid currentColor; display: inline-grid; place-items: center; font-size: .85em; line-height: 1; }
+.f-sel { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--ink-soft); }
+.f-sel select {
+  font: inherit; font-size: .9rem; color: var(--ink); max-width: 15rem;
+  padding: .4rem 1.9rem .4rem .7rem; border: 1px solid rgba(120,90,50,.3); border-radius: 8px;
+  -webkit-appearance: none; appearance: none;
+  background: var(--paper) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236a5c52' stroke-width='1.5'/></svg>") no-repeat right .6rem center / .65rem;
+}
+.f-sel select:focus { outline: 2px solid var(--ai); }
+.f-count { margin-left: auto; font-size: .88rem; color: var(--ink-soft); }
+.f-count b { font-family: var(--mincho); font-size: 1.3em; color: var(--shu); margin-right: .1em; }
+.f-reset { border: none; background: none; padding: .3rem; color: var(--ai); font-size: .8rem; text-decoration: underline; text-underline-offset: .2em; }
+.list-empty { grid-column: 1 / -1; text-align: center; color: var(--ink-soft); padding: 2.5rem 0; }
+
+@media (max-width: 900px) {
+  .study { grid-template-columns: minmax(0, 1fr); }
+}
+@media (orientation: portrait) and (min-width: 601px) {
+  .study { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .modal-box.wide { width: calc(100vw - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .cd-head { top: -1rem; margin: -1rem -.8rem .6rem; padding: .7rem .8rem .5rem; gap: .6rem; }
+  .cd-head h2 { font-size: 1.25rem; }
+  .cd-actions { gap: .5rem; }
+  .cd-actions .btn { padding: .7rem .9rem; font-size: .95rem; }
+  /* iPhone は 16px 未満の入力欄で勝手に拡大するので 16px に */
+  .ii-memo textarea, .f-sel select { font-size: 16px; }
+  .filter-bar { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .f-toggle { justify-content: center; }
+  .f-sel { flex-direction: column; align-items: stretch; gap: .15rem; min-width: 0; }
+  .f-sel select { max-width: none; width: 100%; }
+  .f-count { margin-left: 0; align-self: center; text-align: center; }
+  .f-reset { justify-self: center; }
+}
+/* 札の絵は .study-cards の文字サイズに合わせて丸ごと縮む */
+.study-cards { gap: .9em; }
+.study-cards .yomifuda { min-width: 0; }
+.study-tori .tcard { --tf: .8em; }
+@media (max-width: 600px) {
+  .study-tori .tcard { --tf: .68em; }
+}
+@media (max-width: 600px) {
+  #modal-card .study-cards { font-size: calc(var(--fs) * .72); }  /* 入りきらなければ JS で縮める */
+}
+
 </style>
 </head>
 <body class="v2">
@@ -1263,6 +1339,7 @@ button.chip:hover { filter: brightness(.95); }
     <h2>札の一覧</h2>
   </header>
   <main class="select-main">
+    <div class="filter-bar" id="list-filter"></div>
     <div class="legend legend-row" id="list-legend"></div>
     <div class="card-list" id="card-list"></div>
   </main>
@@ -1969,7 +2046,7 @@ const IMI = [
     v: 1, started: null, day: 1, completed: {}, lastStudy: null, keepDone: null,
     cards: {}, tests: {}, log: {}, bedtime: {}, answered: { day: 0, nos: [] },
     passed: null, lastRetake: null,
-    settings: { autoRead: true, rate: "normal", dakuten: false },
+    settings: { autoRead: true, rate: "normal", dakuten: false, listFilter: { learned: true, box: "", len: "", day: "" } },
   });
   let S = fresh();
   function load() {
@@ -2178,6 +2255,21 @@ const IMI = [
           : c.memo ? `<div class="ii-row"><span class="ii-label">自分のメモ</span><p class="ii-imi">${esc(c.memo)}</p></div>` : ""}
       </div></div>`;
   }
+  // 読み札＋取り札が横に入りきらない（iPhone など）ときは、入る大きさまで縮める
+  function fitStudy(root) {
+    $$(".study-cards", root).forEach((sc) => {
+      sc.style.fontSize = "";
+      for (let n = 0; n < 3; n++) {
+        const kids = [...sc.children];
+        if (!kids.length) return;
+        const need = kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left;
+        const avail = sc.clientWidth - 8;
+        if (need <= avail || avail <= 0) return;
+        sc.style.fontSize = `${parseFloat(getComputedStyle(sc).fontSize) * (avail / need)}px`;
+      }
+    });
+  }
+  window.addEventListener("resize", () => { fitStudy(document); });
   function bindMemo(root) {
     $$("textarea[data-memo]", root).forEach((ta) => ta.addEventListener("input", () => {
       card(+ta.dataset.memo).memo = ta.value;
@@ -2455,6 +2547,7 @@ const IMI = [
         <button class="btn btn-continue" data-nav id="btn-intro-next">覚えた、次へ <kbd>Enter</kbd></button>
       </div></div>`;
     bindMemo($("#session-body"));
+    fitStudy($("#session-body"));
     $("#btn-intro-next").addEventListener("click", () => {
       card(p.no).seen = ses.d;
       save();
@@ -2590,6 +2683,7 @@ const IMI = [
       <p class="ans-note">この札はあとでもう一度出題します。</p>
       <div class="intro-actions"><button class="btn btn-continue" data-nav id="btn-ans-next">次へ <kbd>Enter</kbd></button></div></div>`;
     bindMemo($("#session-body"));
+    fitStudy($("#session-body"));
     $("#btn-ans-next").addEventListener("click", advance);
     $("#session-keybar").innerHTML = `<span><kbd>Enter</kbd>/<kbd>Space</kbd> 次へ</span><span><kbd>Esc</kbd> ホーム</span>`;
   }
@@ -2777,36 +2871,116 @@ const IMI = [
   /* ---------------------------------------------------------
      札の一覧・詳細
      --------------------------------------------------------- */
+  // ----- 札の一覧（しぼりこみ付き） -----
+  const KIMARI_NAME = ["", "一字決まり", "二字決まり", "三字決まり", "四字決まり", "五字決まり", "六字決まり"];
+  function listFilter() {
+    const f = S.settings.listFilter || (S.settings.listFilter = {});
+    const def = { learned: true, box: "", len: "", day: "" };
+    Object.keys(def).forEach((k) => { if (!(k in f)) f[k] = def[k]; });
+    return f;
+  }
+  function filteredNos() {
+    const f = listFilter();
+    const inDay = f.day ? new Set(dayCards(+f.day)) : null;
+    return poems.filter((p) => {
+      const c = card(p.no);
+      if (f.learned && c.box === 0) return false;
+      if (f.box !== "" && c.box !== +f.box) return false;
+      if (f.len && p.kimari.length !== +f.len) return false;
+      if (inDay && !inDay.has(p.no)) return false;
+      return true;
+    }).map((p) => p.no);
+  }
+  function renderFilter() {
+    const f = listFilter();
+    const opt = (v, label, cur) => `<option value="${v}"${String(cur) === String(v) ? " selected" : ""}>${esc(label)}</option>`;
+    const boxCnt = [0, 0, 0, 0, 0, 0], lenCnt = [0, 0, 0, 0, 0, 0, 0];
+    poems.forEach((p) => { boxCnt[card(p.no).box]++; lenCnt[p.kimari.length]++; });
+    const learnedDays = [];
+    for (let d = 1; d <= 14; d++) learnedDays.push(d);
+    $("#list-filter").innerHTML = `
+      <button class="f-toggle${f.learned ? " on" : ""}" data-nav id="f-learned" aria-pressed="${f.learned}">
+        <span class="f-check">${f.learned ? "✓" : ""}</span>習った札だけ</button>
+      <label class="f-sel"><span>定着度</span><select data-nav data-f="box">${opt("", "すべて", f.box)}${BOX_NAME.map((n, i) => (i === 0 && f.learned) ? "" : opt(i, `${n}（${boxCnt[i]}首）`, f.box)).join("")}</select></label>
+      <label class="f-sel"><span>決まり字</span><select data-nav data-f="len">${opt("", "すべて", f.len)}${[1, 2, 3, 4, 5, 6].map((n) => opt(n, `${KIMARI_NAME[n]}（${lenCnt[n]}首）`, f.len)).join("")}</select></label>
+      <label class="f-sel"><span>習う日</span><select data-nav data-f="day">${opt("", "すべて", f.day)}${learnedDays.map((d) => opt(d, `${d}日目 ${dayTheme(d).replace(/「|」/g, "")}`, f.day)).join("")}</select></label>
+      <span class="f-count" id="f-count"></span>
+      <button class="f-reset" data-nav id="f-reset">条件をクリア</button>`;
+    $("#f-learned").addEventListener("click", () => {
+      f.learned = !f.learned;
+      if (f.learned && f.box === "0") f.box = "";
+      save(); renderFilter(); renderList();
+    });
+    $$("#list-filter select").forEach((sel) => sel.addEventListener("change", () => {
+      f[sel.dataset.f] = sel.value;
+      save(); renderList();
+    }));
+    $("#f-reset").addEventListener("click", () => {
+      S.settings.listFilter = { learned: false, box: "", len: "", day: "" };
+      save(); renderFilter(); renderList();
+    });
+  }
+  function renderList() {
+    const nos = filteredNos();
+    $("#f-count").innerHTML = `<b>${nos.length}</b>首`;
+    $("#card-list").innerHTML = nos.length ? nos.map((no) => {
+      const p = byNo(no), c = card(no);
+      return `<button class="lcard b${c.box}" data-nav data-no="${no}"><span class="lc-no">${no}</span>
+        <span class="lc-k">${esc(p.kimari)}</span>${c.memo ? `<span class="lc-memo" title="メモあり">✎</span>` : ""}</button>`;
+    }).join("") : `<p class="list-empty">条件に合う札はありません。</p>`;
+    $$("#card-list .lcard").forEach((b) => b.addEventListener("click", () => openCard(+b.dataset.no, nos)));
+  }
   function showList() {
     $("#list-legend").innerHTML = legendHTML().html;
-    $("#card-list").innerHTML = poems.map((p) => {
-      const c = card(p.no);
-      return `<button class="lcard b${c.box}" data-nav data-no="${p.no}"><span class="lc-no">${p.no}</span>
-        <span class="lc-k">${esc(p.kimari)}</span>${c.memo ? `<span class="lc-memo" title="メモあり">✎</span>` : ""}</button>`;
-    }).join("");
-    $$("#card-list .lcard").forEach((b) => b.addEventListener("click", () => openCard(+b.dataset.no)));
+    renderFilter();
+    renderList();
     show("list");
-    focusNav($("#card-list .lcard"), true);
+    focusNav($("#card-list .lcard") || $("#f-learned"), true);
   }
-  let cardReturn = null;
-  function openCard(no) {
+
+  // ----- 札の詳細（一覧から開いたときは前後の札へ移れる） -----
+  let cardReturn = null, cardNav = null;
+  function openCard(no, list) {
     const p = byNo(no), c = card(no);
-    cardReturn = document.activeElement;
+    if (list !== null) { cardReturn = document.activeElement; cardNav = list && list.length > 1 ? list : null; }
+    const idx = cardNav ? cardNav.indexOf(no) : -1;
     $("#card-detail").innerHTML = `
       <div class="cd-head"><h2>${p.no}番　<span class="kim">${esc(p.kimari)}</span></h2>
-        <span class="cd-box b${c.box}">${BOX_NAME[c.box]}</span></div>
+        <span class="cd-box b${c.box}">${BOX_NAME[c.box]}</span>
+        <button class="cd-close" id="btn-card-x" aria-label="閉じる">×</button></div>
       ${studyHTML(p)}
       <p class="cd-stats">出題 ${c.n}回・正解 ${c.ok}回${c.rtN ? `・平均 ${(avgRt(c) / 1000).toFixed(1)}秒` : ""}${c.box ? `・次の復習 ${c.due}日目` : ""}</p>
-      <div class="modal-actions"><button class="btn btn-home" data-nav id="btn-card-close">閉じる <kbd>Esc</kbd></button></div>`;
+      <div class="modal-actions cd-actions">
+        ${idx >= 0 ? `<button class="btn btn-home" data-nav id="btn-card-prev"${idx === 0 ? " disabled" : ""}>‹ 前 <kbd>←</kbd></button>` : ""}
+        <button class="btn btn-home" data-nav id="btn-card-close">閉じる <kbd>Esc</kbd></button>
+        ${idx >= 0 ? `<button class="btn btn-home" data-nav id="btn-card-next"${idx === cardNav.length - 1 ? " disabled" : ""}>次 › <kbd>→</kbd></button>` : ""}
+      </div>
+      ${idx >= 0 ? `<p class="cd-pos">${idx + 1} / ${cardNav.length}</p>` : ""}`;
     bindMemo($("#card-detail"));
     $("#btn-card-close").addEventListener("click", closeCard);
+    $("#btn-card-x").addEventListener("click", closeCard);
+    $("#btn-card-prev")?.addEventListener("click", () => stepCard(-1));
+    $("#btn-card-next")?.addEventListener("click", () => stepCard(1));
     $("#modal-card").classList.remove("hidden");
+    fitStudy($("#card-detail"));
+    $("#card-detail").scrollTop = 0;
     focusNav($("#btn-card-close"), true);
   }
+  function stepCard(dir) {
+    if (!cardNav) return;
+    const cur = +$("#card-detail h2").textContent.match(/\d+/)[0];
+    const next = cardNav[cardNav.indexOf(cur) + dir];
+    if (next) openCard(next, null);
+  }
   function closeCard() {
+    const shown = +($("#card-detail h2")?.textContent.match(/\d+/) || [0])[0];
     $("#modal-card").classList.add("hidden");
-    if (current === "list") showList();
-    else if (current === "home") renderProgress();
+    if (current === "list") {
+      $("#list-legend").innerHTML = legendHTML().html;
+      renderList();   // スクロール位置はそのまま
+      const el = $(`#card-list .lcard[data-no="${shown}"]`);
+      if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "nearest" }); return; }
+    } else if (current === "home") renderProgress();
     cardReturn?.focus?.();
   }
 
@@ -2934,7 +3108,7 @@ const IMI = [
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
-    const typing = e.target.matches?.("textarea, input");
+    const typing = e.target.matches?.("textarea, input, select");
     if (typing) { if (k === "Escape") { e.preventDefault(); e.target.blur(); } return; }
 
     const modal = $$(".modal:not(.hidden)").pop();
@@ -2944,6 +3118,8 @@ const IMI = [
         if (modal.id === "modal-confirm") $("#btn-confirm-no").click();
         else if (modal.id === "modal-card") closeCard();
         else modal.classList.add("hidden");
+      } else if (modal.id === "modal-card" && cardNav && (k === "ArrowLeft" || k === "ArrowRight")) {
+        e.preventDefault(); stepCard(k === "ArrowLeft" ? -1 : 1);
       } else if (ARROWS[k]) { e.preventDefault(); moveFocus(ARROWS[k]); }
       return;
     }
